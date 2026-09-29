@@ -2,6 +2,11 @@
 
 ERP basado en **Dolibarr** para la gestión de Río Palomo.
 
+## 📋 Requisitos
+- 🐳 Docker
+- 🐙 Docker Compose
+- 🔧 Git
+
 ## 🚀 Instalación
 
 ### 1. Clonar el repositorio 📥
