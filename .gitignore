@@ -1,0 +1,15 @@
+.env
+*.log
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
+vendor/
+composer.lock
+dolibarr-custom/*/conf/
+dolibarr-custom/*/documents/
+dolibarr-custom/*/temp/
+dolibarr-custom/*/cache/
+xampp/
