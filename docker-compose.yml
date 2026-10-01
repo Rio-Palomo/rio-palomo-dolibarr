@@ -1,20 +1,5 @@
 services:
 
-  mariadb:
-    image: mariadb:10.11
-    container_name: rp-mariadb
-    restart: unless-stopped
-
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: dolidb
-      MYSQL_USER: dolibarr
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-
-    volumes:
-      - mariadb_data:/var/lib/mysql
-
-
   dolibarr:
     build:
       context: .
@@ -24,16 +9,13 @@ services:
     container_name: rp-dolibarr
     restart: unless-stopped
 
-    depends_on:
-      - mariadb
-
     ports:
       - "8080:80"
 
     environment:
-      DOLI_DB_HOST: mariadb
-      DOLI_DB_NAME: dolidb
-      DOLI_DB_USER: dolibarr
+      DOLI_DB_HOST: ${MYSQL_HOST}
+      DOLI_DB_NAME: ${MYSQL_DATABASE}
+      DOLI_DB_USER: ${MYSQL_USER}
       DOLI_DB_PASSWORD: ${MYSQL_PASSWORD}
 
       DOLI_URL_ROOT: "http://localhost:8080"
@@ -45,6 +27,3 @@ services:
       DOLI_COMPANY_COUNTRYCODE: "CR"
 
       DOLI_ENABLE_MODULES: "User,Societe,Fournisseur,Product,Service,Stock,Export,Categorie"
-
-volumes:
-  mariadb_data:
