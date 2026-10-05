@@ -8,6 +8,9 @@ services:
     image: rp-dolibarr:24.0
     container_name: rp-dolibarr
     restart: unless-stopped
+    
+    volumes:
+      - ./dolibarr-custom:/var/www/html/custom
 
     ports:
       - "8080:80"
