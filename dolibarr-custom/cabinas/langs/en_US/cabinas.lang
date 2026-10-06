@@ -1,0 +1,62 @@
+# Translation file
+
+#
+# Generic
+#
+
+# Module label 'ModuleCabinasName'
+ModuleCabinasName = Cabinas
+# Module description 'ModuleCabinasDesc'
+ModuleCabinasDesc = Cabinas description
+
+#
+# Admin page
+#
+CabinasSetup = Cabinas setup
+Settings = Settings
+CabinasSetupPage = Cabinas setup page
+NewSection=New section
+CABINAS_MYPARAM1 = My param 1
+CABINAS_MYPARAM1Tooltip = My param 1 tooltip
+CABINAS_MYPARAM2=My param 2
+CABINAS_MYPARAM2Tooltip=My param 2 tooltip
+
+
+#
+# About page
+#
+About = About
+CabinasAbout = About Cabinas
+CabinasAboutPage = Cabinas about page
+
+#
+# Sample page
+#
+CabinasArea = Home Cabinas
+MyPageName = My page name
+
+#
+# Sample widget
+#
+MyWidget = My widget
+MyWidgetDescription = My widget description
+
+# Cabin management
+Cabins = Cabins
+CabinTypes = Cabin types
+CabinNumber = Cabin number
+CabinType = Type
+PricePerNight = Price per night
+Capacity = Capacity
+Breakfast = Breakfast included
+IncludesBreakfast = Includes breakfast
+BreakfastPrice = Breakfast price
+NewCabin = Add cabin
+NewCabinType = Add cabin type
+ManageCabinTypes = Manage cabin types
+BackToCabins = Back to cabins
+CabinRequiredFields = Enter a cabin number and type.
+CabinTypeRequiredFields = Enter a type, nightly price, capacity and valid breakfast price.
+CabinTypeInUseOrMissing = This type is assigned to a cabin or no longer exists.
+ConfirmDeleteCabin = Delete this cabin?
+ConfirmDeleteCabinType = Delete this cabin type?
