@@ -361,6 +361,20 @@ class modCabinas extends DolibarrModules
 			'target' => '',
 			'user' => 0
 		);
+		$this->menu[$r++] = array(
+			'fk_menu' => 'fk_mainmenu=cabinas',
+			'type' => 'left',
+			'titre' => 'Reservations',
+			'mainmenu' => 'cabinas',
+			'leftmenu' => 'cabinas_reservations',
+			'url' => '/cabinas/reservations_list.php',
+			'langs' => 'cabinas@cabinas',
+			'position' => 1000 + $r,
+			'enabled' => "isModEnabled('cabinas')",
+			'perms' => '$user->hasRight("cabinas", "cabin", "read")',
+			'target' => '',
+			'user' => 0
+		);
 		/* END MODULEBUILDER LEFTMENU CABINS */
 
 		// Exports profiles provided by this module
