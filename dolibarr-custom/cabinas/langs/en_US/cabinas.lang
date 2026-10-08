@@ -60,3 +60,5 @@ CabinTypeRequiredFields = Enter a type, nightly price, capacity and valid breakf
 CabinTypeInUseOrMissing = This type is assigned to a cabin or no longer exists.
 ConfirmDeleteCabin = Delete this cabin?
 ConfirmDeleteCabinType = Delete this cabin type?
+TotalCabinsValue = Total value per night
+TotalCabinsValue = Total value per night

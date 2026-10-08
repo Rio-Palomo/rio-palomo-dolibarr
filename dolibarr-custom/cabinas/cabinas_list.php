@@ -42,6 +42,24 @@ if ($action === 'add' || $action === 'update') {
 /* Views */
 llxHeader('', $langs->trans('Cabins'));
 print load_fiche_titre($langs->trans('Cabins'));
+if ($action !== 'create' && $action !== 'edit') {
+	$totalres = $db->query("SELECT SUM(t.price_per_night) AS total_value FROM ".$db->prefix()."cabinas_cabin c INNER JOIN ".$db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.entity=".(int) $conf->entity);
+	$totalvalue = 0;
+	if ($totalres && ($totalrow = $db->fetch_object($totalres))) $totalvalue = (float) $totalrow->total_value;
+	print '<div class="border" style="display:inline-block; min-width:250px; padding:16px 22px; margin:12px 0 20px; border-left:4px solid #6c8ebf; background-color:#fff; box-shadow:0 2px 8px rgba(0,0,0,.08); border-radius:6px;">';
+	print '<div class="opacitymedium" style="font-size:0.9em; margin-bottom:6px;">'.$langs->trans('TotalCabinsValue').'</div>';
+	print '<div style="font-size:1.6em; font-weight:bold;">'.price($totalvalue).'</div>';
+	print '</div>';
+}
+if ($action !== 'create' && $action !== 'edit') {
+	$totalres = $db->query("SELECT SUM(t.price_per_night) AS total_value FROM ".$db->prefix()."cabinas_cabin c INNER JOIN ".$db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.entity=".(int) $conf->entity);
+	$totalvalue = 0;
+	if ($totalres && ($totalrow = $db->fetch_object($totalres))) $totalvalue = (float) $totalrow->total_value;
+	print '<div class="border" style="display:inline-block; padding:12px 20px; margin:8px 0 16px;">';
+	print '<div class="opacitymedium">'.$langs->trans('TotalCabinsValue').'</div>';
+	print '<div class="center"><strong>'.price($totalvalue).'</strong></div>';
+	print '</div>';
+}
 $form = new Form($db);
 if ($action === 'create' || $action === 'edit') {
 	$cabin = array('number' => '', 'fk_type' => '');
@@ -59,7 +77,7 @@ if ($action === 'create' || $action === 'edit') {
 	if ($res) while ($obj = $db->fetch_object($res)) print '<option value="'.(int) $obj->rowid.'"'.(((int) $cabin['fk_type'] === (int) $obj->rowid) ? ' selected' : '').'>'.dol_escape_htmltag($obj->type).'</option>';
 	print '</select> <a href="'.DOL_URL_ROOT.'/cabinas/types_list.php">'.$langs->trans('ManageCabinTypes').'</a></td></tr></table><div class="center"><input class="button" type="submit" value="'.$langs->trans('Save').'"> <a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">'.$langs->trans('Cancel').'</a></div></form>';
 } else {
-	if ($user->hasRight('cabinas', 'cabin', 'write')) print '<div class="tabsAction"><a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create">'.$langs->trans('NewCabin').'</a> <a class="butAction" href="'.DOL_URL_ROOT.'/cabinas/types_list.php">'.$langs->trans('ManageCabinTypes').'</a></div>';
+	if ($user->hasRight('cabinas', 'cabin', 'write')) print '<div class="tabsAction"><a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create">'.$langs->trans('NewCabin').'</a> <a class="butAction" href="'.DOL_URL_ROOT.'/custom/cabinas/types_list.php">'.$langs->trans('ManageCabinTypes').'</a></div>';
 	$sql = "SELECT c.rowid, c.number, t.type, t.price_per_night, t.capacity, t.includes_breakfast FROM ".$db->prefix()."cabinas_cabin c LEFT JOIN ".$db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.entity=".(int) $conf->entity." ORDER BY c.number";
 	$res = $db->query($sql);
 	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('CabinNumber').'</th><th>'.$langs->trans('CabinType').'</th><th>'.$langs->trans('PricePerNight').'</th><th>'.$langs->trans('Capacity').'</th><th>'.$langs->trans('Breakfast').'</th><th></th></tr>';
