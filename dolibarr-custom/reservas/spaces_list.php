@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../../main.inc.php';
+require_once __DIR__.'/lib/reservas.lib.php';
 $langs->loadLangs(array('reservas@reservas'));
 if (!isModEnabled('reservas')) accessforbidden();
 if (!$user->hasRight('reservas', 'booking', 'read')) accessforbidden();
@@ -93,7 +94,7 @@ if (in_array($action, array('create', 'edit'), true)) {
         print '</select></td></tr>';
     }
     print '<tr><td>'.$langs->trans('Capacity').'</td><td><input type="number" min="1" name="capacity" required value="'.(int)$space['capacity'].'"></td></tr>';
-    if ($category === 'rancho') print '<tr><td>'.$langs->trans('SpacePrice').'</td><td><input type="number" min="0" step="0.01" name="price" required value="'.dol_escape_htmltag((string)$space['price']).'"></td></tr><tr><td>Numero</td><td><input type="number" min="1" name="number" required value="'.(int)$space['number'].'"></td></tr><tr><td>Incluye parrilla</td><td><input type="checkbox" name="includes_grill" value="1"'.(!empty($space['includes_grill'])?' checked':'').'></td></tr>';
+    if ($category === 'rancho') print '<tr><td>'.$langs->trans('SpacePrice').' (CRC)</td><td><input type="number" min="0" step="0.01" name="price" required value="'.dol_escape_htmltag((string)$space['price']).'"></td></tr><tr><td>Numero</td><td><input type="number" min="1" name="number" required value="'.(int)$space['number'].'"></td></tr><tr><td>Incluye parrilla</td><td><input type="checkbox" name="includes_grill" value="1"'.(!empty($space['includes_grill'])?' checked':'').'></td></tr>';
     print '</table><div class="center"><input class="button" type="submit" value="'.$langs->trans('Save').'"> <a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">'.$langs->trans('Cancel').'</a></div></form>';
 } else {
     if ($user->hasRight('reservas','booking','write')) {
@@ -107,7 +108,7 @@ if (in_array($action, array('create', 'edit'), true)) {
     print '<table class="noborder centpercent"><tr class="liste_titre"><th>Tipo</th><th>'.$langs->trans('Capacity').'</th><th class="right">'.$langs->trans('SpacePrice').'</th><th>Numero</th><th>Incluye parrilla</th><th></th></tr>';
     $res=$db->query("SELECT r.rowid,r.number,r.includes_grill,t.type,t.capacity,t.price FROM ".$db->prefix()."reservas_ranch r INNER JOIN ".$db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.entity=".(int)$conf->entity." AND r.active=1 ORDER BY r.number");
     if ($res) while ($r=$db->fetch_object($res)) {
-        print '<tr class="oddeven"><td>'.$langs->trans($r->type).'</td><td>'.(int)$r->capacity.'</td><td class="right">'.price($r->price).'</td><td>'.(int)$r->number.'</td><td>'.yn($r->includes_grill).'</td><td class="right">';
+        print '<tr class="oddeven"><td>'.$langs->trans($r->type).'</td><td>'.(int)$r->capacity.'</td><td class="right">'.reservasPrice($r->price).'</td><td>'.(int)$r->number.'</td><td>'.yn($r->includes_grill).'</td><td class="right">';
         if ($user->hasRight('reservas','booking','write')) print '<a href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=edit&category=rancho&id='.(int)$r->rowid.'">'.$langs->trans('Edit').'</a> ';
         if ($user->hasRight('reservas','booking','delete')) print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="category" value="rancho"><input type="hidden" name="id" value="'.(int)$r->rowid.'"><button class="button">'.$langs->trans('Delete').'</button></form>';
         print '</td></tr>';

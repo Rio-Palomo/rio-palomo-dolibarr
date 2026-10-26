@@ -1,6 +1,7 @@
 <?php
 /* Copyright (C) 2026 Río Palomo */
 require_once __DIR__.'/../../main.inc.php';
+require_once __DIR__.'/lib/reservas.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
 $langs->loadLangs(array('reservas@reservas'));
 $formtoken = newToken();
@@ -48,7 +49,7 @@ if ($action !== 'create' && $action !== 'edit') {
 	if ($totalres && ($totalrow = $db->fetch_object($totalres))) $totalvalue = (float) $totalrow->total_value;
 	print '<div class="border" style="display:inline-block; min-width:250px; padding:16px 22px; margin:12px 0 20px; border-left:4px solid #6c8ebf; background-color:#fff; box-shadow:0 2px 8px rgba(0,0,0,.08); border-radius:6px;">';
 	print '<div class="opacitymedium" style="font-size:0.9em; margin-bottom:6px;">'.$langs->trans('TotalCabinsValue').'</div>';
-	print '<div style="font-size:1.6em; font-weight:bold;">'.price($totalvalue).'</div>';
+	print '<div style="font-size:1.6em; font-weight:bold;">'.reservasPrice($totalvalue).'</div>';
 	print '</div>';
 }
 if ($action !== 'create' && $action !== 'edit') {
@@ -57,7 +58,7 @@ if ($action !== 'create' && $action !== 'edit') {
 	if ($totalres && ($totalrow = $db->fetch_object($totalres))) $totalvalue = (float) $totalrow->total_value;
 	print '<div class="border" style="display:inline-block; padding:12px 20px; margin:8px 0 16px;">';
 	print '<div class="opacitymedium">'.$langs->trans('TotalCabinsValue').'</div>';
-	print '<div class="center"><strong>'.price($totalvalue).'</strong></div>';
+	print '<div class="center"><strong>'.reservasPrice($totalvalue).'</strong></div>';
 	print '</div>';
 }
 $form = new Form($db);
@@ -82,7 +83,7 @@ if ($action === 'create' || $action === 'edit') {
 	$res = $db->query($sql);
 	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('CabinNumber').'</th><th>'.$langs->trans('CabinType').'</th><th>'.$langs->trans('PricePerNight').'</th><th>'.$langs->trans('Capacity').'</th><th>'.$langs->trans('Breakfast').'</th><th></th></tr>';
 	if ($res) while ($obj = $db->fetch_object($res)) {
-		print '<tr class="oddeven"><td>'.(int) $obj->number.'</td><td>'.dol_escape_htmltag($obj->type).'</td><td class="right">'.price($obj->price_per_night).'</td><td>'.(int) $obj->capacity.'</td><td>'.yn($obj->includes_breakfast).'</td><td class="right">';
+		print '<tr class="oddeven"><td>'.(int) $obj->number.'</td><td>'.dol_escape_htmltag($obj->type).'</td><td class="right">'.reservasPrice($obj->price_per_night).'</td><td>'.(int) $obj->capacity.'</td><td>'.yn($obj->includes_breakfast).'</td><td class="right">';
 		if ($user->hasRight('reservas', 'booking', 'write')) print '<a href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=edit&id='.(int) $obj->rowid.'">'.$langs->trans('Edit').'</a> ';
 		if ($user->hasRight('reservas', 'booking', 'delete')) print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$formtoken.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.(int) $obj->rowid.'"><button class="button" onclick="return confirm(\''.dol_escape_js($langs->trans('ConfirmDeleteCabin')).'\')">'.$langs->trans('Delete').'</button></form>';
 		print '</td></tr>';

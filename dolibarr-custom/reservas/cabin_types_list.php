@@ -1,6 +1,7 @@
 <?php
 /* Copyright (C) 2026 Río Palomo */
 require_once __DIR__.'/../../main.inc.php';
+require_once __DIR__.'/lib/reservas.lib.php';
 $langs->loadLangs(array('reservas@reservas'));
 $formtoken = newToken();
 if (!isModEnabled('reservas')) accessforbidden();
@@ -50,16 +51,16 @@ if ($action === 'create' || $action === 'edit') {
 	print '<input type="hidden" name="action" value="'.($action === 'create' ? 'add' : 'update').'">';
 	if ($id) print '<input type="hidden" name="id" value="'.(int) $id.'">';
 	print '<table class="border centpercent"><tr><td>'.$langs->trans('CabinType').'</td><td><input required maxlength="90" name="type" value="'.dol_escape_htmltag($row['type']).'"></td></tr>';
-	print '<tr><td>'.$langs->trans('PricePerNight').'</td><td><input required type="number" min="0" step="0.01" name="price_per_night" value="'.dol_escape_htmltag($row['price_per_night']).'"></td></tr>';
+	print '<tr><td>'.$langs->trans('PricePerNight').' (CRC)</td><td><input required type="number" min="0" step="0.01" name="price_per_night" value="'.dol_escape_htmltag($row['price_per_night']).'"></td></tr>';
 	print '<tr><td>'.$langs->trans('Capacity').'</td><td><input required type="number" min="1" name="capacity" value="'.(int) $row['capacity'].'"></td></tr>';
 	print '<tr><td>'.$langs->trans('IncludesBreakfast').'</td><td><input type="checkbox" name="includes_breakfast" value="1"'.($row['includes_breakfast'] ? ' checked' : '').'></td></tr>';
-	print '<tr><td>'.$langs->trans('BreakfastPrice').'</td><td><input required type="number" min="0" step="0.01" name="breakfast_price" value="'.dol_escape_htmltag($row['breakfast_price']).'"></td></tr></table><div class="center"><input class="button" type="submit" value="'.$langs->trans('Save').'"> <a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">'.$langs->trans('Cancel').'</a></div></form>';
+	print '<tr><td>'.$langs->trans('BreakfastPrice').' (CRC)</td><td><input required type="number" min="0" step="0.01" name="breakfast_price" value="'.dol_escape_htmltag($row['breakfast_price']).'"></td></tr></table><div class="center"><input class="button" type="submit" value="'.$langs->trans('Save').'"> <a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">'.$langs->trans('Cancel').'</a></div></form>';
 } else {
 	if ($user->hasRight('reservas', 'booking', 'write')) print '<div class="tabsAction"><a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create">'.$langs->trans('NewCabinType').'</a> <a class="butAction" href="'.DOL_URL_ROOT.'/custom/reservas/cabins_list.php">'.$langs->trans('BackToCabins').'</a></div>';
 	$res = $db->query("SELECT * FROM ".$db->prefix()."cabinas_type WHERE entity=".(int) $conf->entity." ORDER BY type");
 	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('CabinType').'</th><th>'.$langs->trans('PricePerNight').'</th><th>'.$langs->trans('Capacity').'</th><th>'.$langs->trans('IncludesBreakfast').'</th><th>'.$langs->trans('BreakfastPrice').'</th><th></th></tr>';
 	if ($res) while ($obj = $db->fetch_object($res)) {
-		print '<tr class="oddeven"><td>'.dol_escape_htmltag($obj->type).'</td><td class="right">'.price($obj->price_per_night).'</td><td>'.(int) $obj->capacity.'</td><td>'.yn($obj->includes_breakfast).'</td><td class="right">'.price($obj->breakfast_price).'</td><td class="right">';
+		print '<tr class="oddeven"><td>'.dol_escape_htmltag($obj->type).'</td><td class="right">'.reservasPrice($obj->price_per_night).'</td><td>'.(int) $obj->capacity.'</td><td>'.yn($obj->includes_breakfast).'</td><td class="right">'.reservasPrice($obj->breakfast_price).'</td><td class="right">';
 		if ($user->hasRight('reservas', 'booking', 'write')) print '<a href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=edit&id='.(int) $obj->rowid.'">'.$langs->trans('Edit').'</a> ';
 		if ($user->hasRight('reservas', 'booking', 'delete')) print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$formtoken.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.(int) $obj->rowid.'"><button class="button" onclick="return confirm(\''.dol_escape_js($langs->trans('ConfirmDeleteCabinType')).'\')">'.$langs->trans('Delete').'</button></form>';
 		print '</td></tr>';
