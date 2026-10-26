@@ -84,3 +84,16 @@ function reservasAdminPrepareHead()
 
 	return $head;
 }
+
+/**
+ * Format a reservation amount in Costa Rican colones without changing the ERP currency.
+ *
+ * @param float|string $amount Amount to format
+ * @return string
+ */
+function reservasPrice($amount)
+{
+	global $langs;
+
+	return price($amount, 0, $langs, 1, -1, -1, 'CRC');
+}
