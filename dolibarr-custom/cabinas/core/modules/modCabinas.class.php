@@ -464,6 +464,13 @@ class modCabinas extends DolibarrModules
 			return -1; // Do not activate module if error 'not allowed' returned when loading module SQL queries (the _load_table run sql with run_sql with the error allowed parameter set to 'default')
 		}
 
+		$cabinTable = $this->db->prefix().'cabinas_cabin';
+		$cabinNameColumn = $this->db->query("SHOW COLUMNS FROM ".$cabinTable." LIKE 'name'");
+		if ($cabinNameColumn && !$this->db->num_rows($cabinNameColumn) && !$this->db->query("ALTER TABLE ".$cabinTable." ADD name varchar(255) NOT NULL DEFAULT ''")) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
+
 		// Create extrafields during init
 		//include_once DOL_DOCUMENT_ROOT.'/core/class/extrafields.class.php';
 		//$extrafields = new ExtraFields($this->db);

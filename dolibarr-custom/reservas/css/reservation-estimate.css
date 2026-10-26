@@ -129,6 +129,35 @@
 	white-space: nowrap;
 }
 
+.reservation-sortbar__arrows {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.reservation-sortbar__direction {
+	box-sizing: border-box;
+	display: inline-flex;
+	width: 34px;
+	height: 34px;
+	align-items: center;
+	justify-content: center;
+	border: 1px solid #cbd9e6;
+	border-radius: 8px;
+	background: #fff;
+	color: #355a78;
+	font-size: 1.2rem;
+	line-height: 1;
+	text-decoration: none;
+}
+
+.reservation-sortbar__direction:hover,
+.reservation-sortbar__direction.is-active {
+	border-color: #2e668f;
+	background: #e4f0fb;
+	color: #173f63;
+}
+
 @media (max-width: 640px) {
 	.reservation-estimate {
 		padding: 18px;
