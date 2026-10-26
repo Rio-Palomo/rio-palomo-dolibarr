@@ -11,6 +11,7 @@ $action = GETPOST('action', 'aZ09');
 $id = GETPOSTINT('id');
 $number = GETPOSTINT('number');
 $typeid = GETPOSTINT('fk_type');
+$sortBy = GETPOST('sort_by', 'aZ09');
 $error = 0;
 
 /* Actions */
@@ -79,7 +80,11 @@ if ($action === 'create' || $action === 'edit') {
 	print '</select> <a href="'.DOL_URL_ROOT.'/custom/reservas/cabin_types_list.php">'.$langs->trans('ManageCabinTypes').'</a></td></tr></table><div class="center"><input class="button" type="submit" value="'.$langs->trans('Save').'"> <a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">'.$langs->trans('Cancel').'</a></div></form>';
 } else {
 	if ($user->hasRight('reservas', 'booking', 'write')) print '<div class="tabsAction"><a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create">'.$langs->trans('NewCabin').'</a> <a class="butAction" href="'.DOL_URL_ROOT.'/custom/reservas/cabin_types_list.php">'.$langs->trans('ManageCabinTypes').'</a></div>';
-	$sql = "SELECT c.rowid, c.number, t.type, t.price_per_night, t.capacity, t.includes_breakfast FROM ".$db->prefix()."cabinas_cabin c LEFT JOIN ".$db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.entity=".(int) $conf->entity." ORDER BY c.number";
+	$sortOptions = array('type'=>'t.type ASC', 'price'=>'t.price_per_night ASC', 'number'=>'c.number ASC');
+	if (!isset($sortOptions[$sortBy])) $sortBy = 'number';
+	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-estimate.css', 1).'">';
+	print '<form method="GET" class="reservation-sortbar" id="cabin-sort"><label class="reservation-sortbar__label" for="cabin-sort-select">Ordenar por</label><select class="flat reservation-sortbar__select" id="cabin-sort-select" name="sort_by" onchange="this.form.submit()"><option value="type"'.($sortBy==='type'?' selected':'').'>'.$langs->trans('CabinType').'</option><option value="price"'.($sortBy==='price'?' selected':'').'>'.$langs->trans('PricePerNight').'</option><option value="number"'.($sortBy==='number'?' selected':'').'>'.$langs->trans('CabinNumber').'</option></select><a class="reservation-sortbar__reset" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">Limpiar orden</a></form>';
+	$sql = "SELECT c.rowid, c.number, t.type, t.price_per_night, t.capacity, t.includes_breakfast FROM ".$db->prefix()."cabinas_cabin c LEFT JOIN ".$db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.entity=".(int) $conf->entity." ORDER BY ".$sortOptions[$sortBy];
 	$res = $db->query($sql);
 	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('CabinNumber').'</th><th>'.$langs->trans('CabinType').'</th><th>'.$langs->trans('PricePerNight').'</th><th>'.$langs->trans('Capacity').'</th><th>'.$langs->trans('Breakfast').'</th><th></th></tr>';
 	if ($res) while ($obj = $db->fetch_object($res)) {

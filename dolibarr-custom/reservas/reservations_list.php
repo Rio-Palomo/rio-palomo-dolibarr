@@ -10,6 +10,7 @@ $token = newToken();
 $statuses = array('pending', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show');
 $labels = array('pending'=>'ReservationStatusPending', 'confirmed'=>'ReservationStatusConfirmed', 'in_progress'=>'ReservationStatusInProgress', 'completed'=>'ReservationStatusCompleted', 'cancelled'=>'ReservationStatusCancelled', 'no_show'=>'ReservationStatusNoShow');
 $f = array('fk_soc'=>GETPOSTINT('fk_soc'), 'resource_type'=>GETPOST('resource_type', 'aZ09'), 'fk_space'=>GETPOSTINT('fk_space'), 'check_in'=>GETPOST('check_in', 'alphanohtml'), 'check_out'=>GETPOST('check_out', 'alphanohtml'), 'include_breakfast'=>GETPOSTINT('include_breakfast'), 'status'=>GETPOST('status', 'aZ09') ?: 'pending');
+$sortBy = GETPOST('sort_by', 'aZ09');
 
 /* Actions */
 if (in_array($action, array('add', 'update', 'delete'), true)) {
@@ -146,8 +147,12 @@ foreach($statuses as $s) print '<option value="'.$s.'"'.($f['status']===$s?' sel
 	print '<script>(function(){var c=document.querySelector("[name=resource_choice]"),t=document.querySelector("[name=resource_type]"),i=document.querySelector("[name=fk_space]");function sync(){var p=c.value.split(":");t.value=p[0]||"";i.value=p[1]||"";}c.addEventListener("change",sync);sync();})();</script><script defer src="'.dol_buildpath('/reservas/js/reservation-estimate.js', 1).'" ></script>';
 } else {
 	if ($user->hasRight('reservas','booking','write')) print '<div class="tabsAction"><a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create">'.$langs->trans('NewReservation').'</a></div>';
+	$sortOptions = array('date'=>'b.check_in DESC', 'type'=>'b.resource_type ASC', 'price'=>'b.amount ASC', 'number'=>'COALESCE(r.number,c.number,0) ASC');
+	if (!isset($sortOptions[$sortBy]) || $sortBy === 'date') $sortBy = 'type';
+	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-estimate.css', 1).'">';
+	print '<form method="GET" class="reservation-sortbar" id="reservation-sort"><label class="reservation-sortbar__label" for="reservation-sort-select">Ordenar por</label><select class="flat reservation-sortbar__select" id="reservation-sort-select" name="sort_by" onchange="this.form.submit()"><option value="type"'.($sortBy==='type'?' selected':'').'>Tipo</option><option value="price"'.($sortBy==='price'?' selected':'').'>'.$langs->trans('Total').'</option><option value="number"'.($sortBy==='number'?' selected':'').'>Numero</option></select><a class="reservation-sortbar__reset" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">Limpiar orden</a></form>';
 	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('Customer').'</th><th>'.$langs->trans('Resource').'</th><th>'.$langs->trans('CheckIn').'</th><th>'.$langs->trans('CheckOut').'</th><th>'.$langs->trans('Breakfast').'</th><th class="right">'.$langs->trans('Total').'</th><th>'.$langs->trans('Status').'</th><th></th></tr>';
-	$res=$db->query("SELECT b.*,s.nom FROM ".$db->prefix()."reservas_booking b INNER JOIN ".$db->prefix()."societe s ON s.rowid=b.fk_soc WHERE b.entity=".(int)$conf->entity." ORDER BY b.check_in DESC");
+	$res=$db->query("SELECT b.*,s.nom FROM ".$db->prefix()."reservas_booking b INNER JOIN ".$db->prefix()."societe s ON s.rowid=b.fk_soc LEFT JOIN ".$db->prefix()."reservas_ranch r ON b.resource_type='rancho' AND r.rowid=b.fk_space AND r.entity=b.entity LEFT JOIN ".$db->prefix()."cabinas_cabin c ON b.resource_type='cabina' AND c.rowid=b.fk_space AND c.entity=b.entity WHERE b.entity=".(int)$conf->entity." ORDER BY ".$sortOptions[$sortBy]);
 	if($res) while($r=$db->fetch_object($res)) {
 		if($r->resource_type==='cabina') {$q=$db->query("SELECT number FROM ".$db->prefix()."cabinas_cabin WHERE rowid=".(int)$r->fk_space); $x=$q?$db->fetch_object($q):false; $name=$x?$langs->trans('CabinNumber').' '.$x->number:'';}
 		elseif($r->resource_type==='rancho') {$q=$db->query("SELECT r.number,t.type FROM ".$db->prefix()."reservas_ranch r INNER JOIN ".$db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type WHERE r.rowid=".(int)$r->fk_space); $x=$q?$db->fetch_object($q):false; $name=$x?$langs->trans('Rancho').' '.$x->number.' ('.$langs->trans($x->type).')':'';}
