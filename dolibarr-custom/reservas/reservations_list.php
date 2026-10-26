@@ -1,0 +1,143 @@
+<?php
+require_once __DIR__.'/../../main.inc.php';
+$langs->loadLangs(array('reservas@reservas', 'companies'));
+if (!isModEnabled('reservas')) accessforbidden();
+if (!$user->hasRight('reservas', 'booking', 'read')) accessforbidden();
+$action = GETPOST('action', 'aZ09');
+$id = GETPOSTINT('id');
+$token = newToken();
+$statuses = array('pending', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show');
+$labels = array('pending'=>'ReservationStatusPending', 'confirmed'=>'ReservationStatusConfirmed', 'in_progress'=>'ReservationStatusInProgress', 'completed'=>'ReservationStatusCompleted', 'cancelled'=>'ReservationStatusCancelled', 'no_show'=>'ReservationStatusNoShow');
+$f = array('fk_soc'=>GETPOSTINT('fk_soc'), 'resource_type'=>GETPOST('resource_type', 'aZ09'), 'fk_space'=>GETPOSTINT('fk_space'), 'check_in'=>GETPOST('check_in', 'alphanohtml'), 'check_out'=>GETPOST('check_out', 'alphanohtml'), 'include_breakfast'=>GETPOSTINT('include_breakfast'), 'status'=>GETPOST('status', 'aZ09') ?: 'pending');
+
+/* Actions */
+if (in_array($action, array('add', 'update', 'delete'), true)) {
+	if (empty($_SESSION['newtoken']) || GETPOST('token', 'alphanohtml') !== $_SESSION['newtoken']) accessforbidden();
+	if ($action === 'delete') {
+		if (!$user->hasRight('reservas', 'booking', 'delete')) accessforbidden();
+		$q = $db->query("SELECT legacy_id FROM ".$db->prefix()."reservas_booking WHERE rowid=".(int) $id." AND entity=".(int) $conf->entity);
+		$old = $q ? $db->fetch_object($q) : false;
+		if ($db->query("DELETE FROM ".$db->prefix()."reservas_booking WHERE rowid=".(int) $id." AND entity=".(int) $conf->entity) && (!$old || !$old->legacy_id || $db->query("DELETE FROM ".$db->prefix()."cabinas_rental WHERE rowid=".(int)$old->legacy_id." AND entity=".(int)$conf->entity))) { header('Location: '.$_SERVER['PHP_SELF']); exit; }
+		setEventMessages($db->lasterror(), null, 'errors');
+	} else {
+		if (!$user->hasRight('reservas', 'booking', 'write')) accessforbidden();
+	if ($action === 'update' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+			$res = $db->query("SELECT * FROM ".$db->prefix()."reservas_booking WHERE rowid=".(int) $id." AND entity=".(int) $conf->entity);
+			if ($res && ($row = $db->fetch_object($res))) {
+				$f['fk_soc'] = (int) $row->fk_soc; $f['resource_type'] = $row->resource_type; $f['fk_space'] = (int) $row->fk_space;
+				$f['check_in'] = str_replace(' ', 'T', substr($row->check_in, 0, 16)); $f['check_out'] = str_replace(' ', 'T', substr($row->check_out, 0, 16));
+				$f['include_breakfast'] = (int) $row->includes_breakfast; $f['status'] = $row->status;
+			}
+		}
+		$start = DateTime::createFromFormat('!Y-m-d\TH:i', $f['check_in']);
+		$end = DateTime::createFromFormat('!Y-m-d\TH:i', $f['check_out']);
+		$errors = array();
+		if (!$f['fk_soc'] || !$f['fk_space'] || !$start || !$end || $start >= $end) $errors[] = $langs->trans('ReservationRequiredFields');
+		if (!in_array($f['resource_type'], array('rancho','salon','cabina'), true)) $errors[] = $langs->trans('ReservationSelectSpace');
+		if (!in_array($f['status'], $statuses, true)) $errors[] = $langs->trans('ReservationInvalidStatus');
+		$cres = !$errors ? $db->query("SELECT rowid FROM ".$db->prefix()."societe WHERE rowid=".(int) $f['fk_soc']." AND client IN (1,3) AND entity IN (".getEntity('societe').")") : false;
+		if (!$errors && (!$cres || !$db->fetch_object($cres))) $errors[] = $langs->trans('ReservationInvalidCustomerOrCabin');
+		$resource = false;
+		if (!$errors && $f['resource_type'] === 'cabina') {
+			$q = $db->query("SELECT c.rowid,c.number,t.type AS label,t.price_per_night AS price,t.includes_breakfast,t.breakfast_price FROM ".$db->prefix()."cabinas_cabin c INNER JOIN ".$db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.rowid=".(int) $f['fk_space']." AND c.entity=".(int) $conf->entity);
+			$resource = $q ? $db->fetch_object($q) : false;
+		} elseif (!$errors && $f['resource_type'] === 'rancho') {
+			$q = $db->query("SELECT r.rowid,r.number,t.type AS label,t.price FROM ".$db->prefix()."reservas_ranch r INNER JOIN ".$db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.rowid=".(int)$f['fk_space']." AND r.active=1 AND r.entity=".(int)$conf->entity);
+			$resource = $q ? $db->fetch_object($q) : false;
+		} elseif (!$errors) {
+			$q = $db->query("SELECT rowid,capacity,0 AS price FROM ".$db->prefix()."reservas_lounge WHERE rowid=".(int)$f['fk_space']." AND active=1 AND entity=".(int)$conf->entity);
+			$resource = $q ? $db->fetch_object($q) : false;
+		}
+		if (!$errors && !$resource) $errors[] = $langs->trans('ReservationSelectSpace');
+		if (!$errors) {
+			$in = $db->escape($start->format('Y-m-d H:i:s')); $out = $db->escape($end->format('Y-m-d H:i:s'));
+			$overlap = $db->query("SELECT rowid FROM ".$db->prefix()."reservas_booking WHERE resource_type='".$db->escape($f['resource_type'])."' AND fk_space=".(int) $f['fk_space']." AND entity=".(int) $conf->entity." AND status NOT IN ('cancelled','completed') AND check_in<'".$out."' AND check_out>'".$in."'".($action === 'update' ? " AND rowid<>".(int) $id : ''));
+			if (!$overlap) $errors[] = $db->lasterror();
+			elseif ($db->num_rows($overlap)) $errors[] = $langs->trans('ReservationSpaceUnavailable');
+			if ($f['resource_type'] === 'cabina' && !in_array($f['status'], array('cancelled','completed'), true)) {
+				$old = $db->query("SELECT r.rowid FROM ".$db->prefix()."cabinas_rental r LEFT JOIN ".$db->prefix()."reservas_booking b ON b.legacy_id=r.rowid AND b.entity=r.entity WHERE b.rowid IS NULL AND r.fk_cabin=".(int) $f['fk_space']." AND r.entity=".(int) $conf->entity." AND r.status NOT IN ('cancelled','completed','no_show') AND r.check_in<'".$out."' AND r.check_out>'".$in."'");
+				if (!$old) $errors[] = $db->lasterror();
+				elseif ($db->num_rows($old)) $errors[] = $langs->trans('ReservationSpaceUnavailable');
+			}
+		}
+		if (!$errors) {
+			$startDay = clone $start;
+			$endDay = clone $end;
+			$startDay->setTime(0, 0);
+			$endDay->setTime(0, 0);
+			$days = (int) $startDay->diff($endDay)->days;
+			$breakfast = $f['resource_type'] === 'cabina' && $f['include_breakfast'] && $resource->includes_breakfast ? 1 : 0;
+			$breakfastAmount = $breakfast ? (float) $resource->breakfast_price * $days : 0;
+			$total = (float) $resource->price * ($f['resource_type'] === 'cabina' ? $days : 1) + $breakfastAmount;
+			$status = $db->escape($f['status']);
+			if ($action === 'add') $sql = "INSERT INTO ".$db->prefix()."reservas_booking (fk_soc,resource_type,fk_space,check_in,check_out,amount,includes_breakfast,breakfast_amount,status,entity,datec) VALUES (".(int) $f['fk_soc'].",'".$db->escape($f['resource_type'])."',".(int) $f['fk_space'].",'".$in."','".$out."',".(float) $total.",".(int) $breakfast.",".(float) $breakfastAmount.",'".$status."',".(int) $conf->entity.",'".$db->idate(dol_now())."')";
+			else $sql = "UPDATE ".$db->prefix()."reservas_booking SET fk_soc=".(int) $f['fk_soc'].",resource_type='".$db->escape($f['resource_type'])."',fk_space=".(int) $f['fk_space'].",check_in='".$in."',check_out='".$out."',amount=".(float) $total.",includes_breakfast=".(int) $breakfast.",breakfast_amount=".(float) $breakfastAmount.",status='".$status."' WHERE rowid=".(int) $id." AND entity=".(int) $conf->entity;
+			if ($db->query($sql)) {
+				if ($action === 'update') {
+					$link = $db->query("SELECT legacy_id FROM ".$db->prefix()."reservas_booking WHERE rowid=".(int)$id." AND entity=".(int)$conf->entity);
+					$linked = $link ? $db->fetch_object($link) : false;
+					if ($linked && $linked->legacy_id) {
+						if ($f['resource_type'] !== 'cabina') {
+							$sync = "DELETE FROM ".$db->prefix()."cabinas_rental WHERE rowid=".(int)$linked->legacy_id." AND entity=".(int)$conf->entity;
+							$syncBooking = "UPDATE ".$db->prefix()."reservas_booking SET legacy_id=NULL WHERE rowid=".(int)$id." AND entity=".(int)$conf->entity;
+						} else {
+							$cabinAmount = max(0, (float)$total - (float)$breakfastAmount);
+							$sync = "UPDATE ".$db->prefix()."cabinas_rental SET fk_soc=".(int)$f['fk_soc'].",fk_cabin=".(int)$f['fk_space'].",check_in='".$in."',check_out='".$out."',cabin_amount=".$cabinAmount.",includes_breakfast=".(int)$breakfast.",breakfast_amount=".(float)$breakfastAmount.",total_amount=".(float)$total.",status='".$status."' WHERE rowid=".(int)$linked->legacy_id." AND entity=".(int)$conf->entity;
+							$syncBooking = false;
+						}
+						if (!$db->query($sync)) { $errors[] = $db->lasterror(); }
+						elseif ($syncBooking && !$db->query($syncBooking)) { $errors[] = $db->lasterror(); }
+					}
+				}
+				if (!$errors) { header('Location: '.$_SERVER['PHP_SELF']); exit; }
+			}
+			$errors[] = $db->lasterror();
+		}
+		if ($errors) setEventMessages('', $errors, 'errors');
+	}
+}
+
+/* Views */
+llxHeader('', $langs->trans('Reservations'));
+print load_fiche_titre($langs->trans('Reservations'));
+$isForm = in_array($action, array('create','edit','add','update'), true);
+if ($isForm && $user->hasRight('reservas','booking','write')) {
+	if (in_array($action, array('edit','update'), true) && $id && !$f['check_in']) {
+		$q = $db->query("SELECT * FROM ".$db->prefix()."reservas_booking WHERE rowid=".(int) $id." AND entity=".(int) $conf->entity);
+		if ($q && ($r = $db->fetch_object($q))) { $f['fk_soc']=(int)$r->fk_soc; $f['resource_type']=$r->resource_type; $f['fk_space']=(int)$r->fk_space; $f['check_in']=str_replace(' ','T',substr($r->check_in,0,16)); $f['check_out']=str_replace(' ','T',substr($r->check_out,0,16)); $f['include_breakfast']=(int)$r->includes_breakfast; $f['status']=$r->status; }
+	}
+	print '<form method="POST" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="'.(in_array($action,array('edit','update'),true)?'update':'add').'">';
+	if ($id) print '<input type="hidden" name="id" value="'.(int)$id.'">';
+	print '<table class="border centpercent"><tr><td>'.$langs->trans('Customer').'</td><td><select class="minwidth300" name="fk_soc" required><option value="">'.$langs->trans('SelectThirdParty').'</option>';
+	$clients=$db->query("SELECT rowid,nom FROM ".$db->prefix()."societe WHERE client IN (1,3) AND entity IN (".getEntity('societe').") ORDER BY nom");
+	if ($clients) while($c=$db->fetch_object($clients)) print '<option value="'.(int)$c->rowid.'"'.((int)$f['fk_soc']===(int)$c->rowid?' selected':'').'>'.dol_escape_htmltag($c->nom).'</option>';
+	print '</select></td></tr><tr><td>'.$langs->trans('Resource').'</td><td><select class="minwidth300" name="resource_choice" required><option value="">'.$langs->trans('ReservationSelectSpace').'</option>';
+	foreach(array('rancho'=>'Ranchos','cabina'=>'Cabins','salon'=>'Lounges') as $type=>$group) {
+		print '<optgroup label="'.$langs->trans($group).'">';
+		if($type==='cabina') $rs=$db->query("SELECT c.rowid,c.number,t.type AS label,t.price_per_night AS price FROM ".$db->prefix()."cabinas_cabin c INNER JOIN ".$db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.entity=".(int)$conf->entity." ORDER BY c.number");
+		elseif($type==='rancho') $rs=$db->query("SELECT r.rowid,r.number,t.type AS label,t.price FROM ".$db->prefix()."reservas_ranch r INNER JOIN ".$db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.active=1 AND r.entity=".(int)$conf->entity." ORDER BY r.number");
+		else $rs=$db->query("SELECT rowid,capacity,0 AS price FROM ".$db->prefix()."reservas_lounge WHERE active=1 AND entity=".(int)$conf->entity." ORDER BY rowid");
+		if($rs) while($r=$db->fetch_object($rs)) { $value=$type.':'.(int)$r->rowid; $name=$type==='cabina'?$langs->trans('CabinNumber').' '.$r->number.' - '.$r->label:($type==='rancho'?$langs->trans('Rancho').' '.$r->number.' ('.$langs->trans($r->label).')':$langs->trans('Lounge').' ('.$langs->trans('Capacity').': '.$r->capacity.')'); print '<option value="'.$value.'"'.($f['resource_type'].':'.$f['fk_space']===$value?' selected':'').'>'.dol_escape_htmltag($name).' — '.price($r->price).'</option>'; }
+		print '</optgroup>';
+	}
+	print '</select><input type="hidden" name="resource_type" value="'.dol_escape_htmltag($f['resource_type']).'"><input type="hidden" name="fk_space" value="'.(int)$f['fk_space'].'"></td></tr><tr><td>'.$langs->trans('CheckIn').'</td><td><input type="datetime-local" name="check_in" required value="'.dol_escape_htmltag($f['check_in']).'"></td></tr><tr><td>'.$langs->trans('CheckOut').'</td><td><input type="datetime-local" name="check_out" required value="'.dol_escape_htmltag($f['check_out']).'"></td></tr><tr><td>'.$langs->trans('IncludeBreakfast').'</td><td><input type="checkbox" name="include_breakfast" value="1"'.($f['include_breakfast']?' checked':'').'></td></tr><tr><td>'.$langs->trans('Status').'</td><td><select name="status">';
+	foreach($statuses as $s) print '<option value="'.$s.'"'.($f['status']===$s?' selected':'').'>'.$langs->trans($labels[$s]).'</option>';
+	print '</select></td></tr></table><div class="center"><input class="button" type="submit" value="'.$langs->trans('Save').'"> <a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">'.$langs->trans('Cancel').'</a></div></form>';
+	print '<script>(function(){var c=document.querySelector("[name=resource_choice]"),t=document.querySelector("[name=resource_type]"),i=document.querySelector("[name=fk_space]");c.addEventListener("change",function(){var p=this.value.split(":");t.value=p[0]||"";i.value=p[1]||"";});if(c.value){var p=c.value.split(":");t.value=p[0];i.value=p[1];}})();</script>';
+} else {
+	if ($user->hasRight('reservas','booking','write')) print '<div class="tabsAction"><a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create">'.$langs->trans('NewReservation').'</a></div>';
+	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('Customer').'</th><th>'.$langs->trans('Resource').'</th><th>'.$langs->trans('CheckIn').'</th><th>'.$langs->trans('CheckOut').'</th><th>'.$langs->trans('Breakfast').'</th><th class="right">'.$langs->trans('Total').'</th><th>'.$langs->trans('Status').'</th><th></th></tr>';
+	$res=$db->query("SELECT b.*,s.nom FROM ".$db->prefix()."reservas_booking b INNER JOIN ".$db->prefix()."societe s ON s.rowid=b.fk_soc WHERE b.entity=".(int)$conf->entity." ORDER BY b.check_in DESC");
+	if($res) while($r=$db->fetch_object($res)) {
+		if($r->resource_type==='cabina') {$q=$db->query("SELECT number FROM ".$db->prefix()."cabinas_cabin WHERE rowid=".(int)$r->fk_space); $x=$q?$db->fetch_object($q):false; $name=$x?$langs->trans('CabinNumber').' '.$x->number:'';}
+		elseif($r->resource_type==='rancho') {$q=$db->query("SELECT r.number,t.type FROM ".$db->prefix()."reservas_ranch r INNER JOIN ".$db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type WHERE r.rowid=".(int)$r->fk_space); $x=$q?$db->fetch_object($q):false; $name=$x?$langs->trans('Rancho').' '.$x->number.' ('.$langs->trans($x->type).')':'';}
+		else {$name=$langs->trans('Lounge');}
+		print '<tr class="oddeven"><td>'.dol_escape_htmltag($r->nom).'</td><td>'.$langs->trans($r->resource_type==='rancho'?'Rancho':($r->resource_type==='cabina'?'Cabin':'Lounge')).': '.dol_escape_htmltag($name).'</td><td>'.dol_print_date($db->jdate($r->check_in),'dayhour').'</td><td>'.dol_print_date($db->jdate($r->check_out),'dayhour').'</td><td>'.yn($r->includes_breakfast).'</td><td class="right">'.price($r->amount).'</td><td>'.$langs->trans($labels[$r->status]??'ReservationStatusPending').'</td><td class="right">';
+		if($user->hasRight('reservas','booking','write')) print '<a href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=edit&id='.(int)$r->rowid.'">'.$langs->trans('Edit').'</a> ';
+		if($user->hasRight('reservas','booking','delete')) print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.(int)$r->rowid.'"><button class="button">'.$langs->trans('Delete').'</button></form>';
+		print '</td></tr>';
+	}
+	print '</table>';
+}
+llxFooter();
+$db->close();
