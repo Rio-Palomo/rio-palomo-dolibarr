@@ -1,0 +1,198 @@
+.reservation-availability {
+	box-sizing: border-box;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(320px, 1.15fr);
+	align-items: center;
+	gap: 20px 36px;
+	margin: 18px 0 22px;
+	padding: 24px 28px;
+	border: 1px solid #d8e5ee;
+	border-radius: 18px;
+	background: linear-gradient(120deg, #f2f8f5 0%, #f5f8fc 58%, #eef4f8 100%);
+	box-shadow: 0 8px 24px rgba(29, 61, 77, .08);
+}
+
+.reservation-availability__intro { min-width: 0; }
+.reservation-availability__eyebrow {
+	color: #33806c;
+	font-size: .72rem;
+	font-weight: 800;
+	letter-spacing: .12em;
+}
+.reservation-availability__intro h2 {
+	margin: 5px 0 6px;
+	color: #18394b;
+	font-size: 1.45rem;
+}
+.reservation-availability__intro p {
+	margin: 0;
+	color: #617580;
+	line-height: 1.5;
+}
+.reservation-availability__search {
+	display: flex;
+	align-items: end;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.reservation-availability__search label {
+	display: grid;
+	flex: 1 1 145px;
+	gap: 6px;
+	margin: 0;
+	color: #355565;
+	font-size: .82rem;
+	font-weight: 700;
+}
+.reservation-availability__search input,
+.reservation-availability__search select {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	min-height: 40px;
+	margin: 0;
+	padding: 7px 9px;
+	border: 1px solid #cbd9df;
+	border-radius: 8px;
+	background: #fff;
+}
+.reservation-availability__search button {
+	min-height: 40px;
+	margin: 0;
+	border: 0;
+	border-radius: 8px;
+	background: #24765f;
+	color: #fff;
+	font-weight: 700;
+}
+.reservation-availability__search button:hover { background: #1b614d; }
+.reservation-availability__message {
+	grid-column: 1 / -1;
+	padding: 11px 14px;
+	border-radius: 9px;
+	background: #e4f3ec;
+	color: #275d49;
+}
+.reservation-availability__message--error {
+	background: #fff0eb;
+	color: #963d2e;
+}
+.reservation-cabin-results {
+	margin: 8px 0 12px;
+	padding: 20px;
+	border: 1px solid #dce7ed;
+	border-radius: 14px;
+	background: #f8fafb;
+}
+.reservation-cabin-results__heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 16px;
+}
+.reservation-cabin-results__heading h3 {
+	margin: 0 0 4px;
+	color: #203f50;
+	font-size: 1.15rem;
+}
+.reservation-cabin-results__heading p { margin: 0; color: #6b7e87; }
+.reservation-cabin-results__legend {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: #637780;
+	font-size: .78rem;
+	white-space: nowrap;
+}
+.reservation-cabin-results__legend i {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: #2c9169;
+}
+.reservation-cabin-results__legend i.is-busy {
+	margin-left: 8px;
+	background: #c36a5a;
+}
+.reservation-cabin-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+	gap: 12px;
+}
+.reservation-cabin-card {
+	display: flex;
+	min-height: 205px;
+	flex-direction: column;
+	align-items: flex-start;
+	padding: 16px;
+	border: 1px solid #d8e4e8;
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 3px 10px rgba(30, 61, 74, .045);
+}
+.reservation-cabin-card.is-available { border-top: 3px solid #37946c; }
+.reservation-cabin-card.is-busy {
+	border-top: 3px solid #c36a5a;
+	background: #fcf9f8;
+}
+.reservation-cabin-card__top {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	justify-content: space-between;
+}
+.reservation-cabin-card__icon {
+	display: grid;
+	width: 34px;
+	height: 34px;
+	place-items: center;
+	border-radius: 10px;
+	background: #edf5f1;
+	color: #32785e;
+	font-size: 1.3rem;
+}
+.is-busy .reservation-cabin-card__icon { background: #f7ece9; color: #a35446; }
+.reservation-cabin-card__status {
+	padding: 5px 9px;
+	border-radius: 99px;
+	background: #e7f4ed;
+	color: #28724f;
+	font-size: .75rem;
+	font-weight: 700;
+}
+.is-busy .reservation-cabin-card__status { background: #f6e9e6; color: #a45042; }
+.reservation-cabin-card h4 {
+	margin: 12px 0 3px;
+	color: #213d4d;
+	font-size: 1.04rem;
+}
+.reservation-cabin-card p { margin: 0 0 10px; color: #71828a; }
+.reservation-cabin-card__price {
+	margin-top: auto;
+	color: #294e5f;
+	font-size: 1.05rem;
+}
+.reservation-cabin-card__price small { color: #829097; font-size: .76rem; font-weight: 400; }
+.reservation-cabin-card__select {
+	width: 100%;
+	margin: 12px 0 0;
+	border: 1px solid #c8ded3;
+	border-radius: 7px;
+	background: #f1f8f4;
+	color: #236749;
+	font-weight: 700;
+}
+.reservation-cabin-card__select:hover { background: #e1f1e8; }
+.reservation-cabin-card__unavailable {
+	margin-top: 12px;
+	color: #a45b4f;
+	font-size: .82rem;
+}
+.reservation-cabin-results__empty { grid-column: 1 / -1; color: #71828a; }
+
+@media (max-width: 800px) {
+	.reservation-availability { grid-template-columns: 1fr; padding: 20px; }
+	.reservation-cabin-results__heading { align-items: flex-start; flex-direction: column; }
+	.reservation-cabin-results__legend { flex-wrap: wrap; }
+}
