@@ -1,5 +1,6 @@
 CREATE TABLE llx_cabinas_cabin (
   rowid integer AUTO_INCREMENT PRIMARY KEY,
+  name varchar(255) NOT NULL DEFAULT '',
   number integer NOT NULL,
   fk_type integer NOT NULL,
   entity integer NOT NULL DEFAULT 1,

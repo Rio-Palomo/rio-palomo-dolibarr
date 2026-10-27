@@ -16,7 +16,6 @@
 		var breakfastOutput = document.getElementById('estimate-breakfast-amount');
 		var totalOutput = document.getElementById('estimate-total');
 		var breakfastOptionRow = document.getElementById('reservation-breakfast-option');
-		var breakfastIncludedRow = document.getElementById('reservation-breakfast-included');
 		var breakfastEstimateRow = document.getElementById('reservation-estimate-breakfast-row');
 
 		function dateParts(value) {
@@ -76,35 +75,23 @@
 			var nights = countNights(checkIn.value, checkOut.value);
 			var rate = option ? Number(option.getAttribute('data-price')) || 0 : 0;
 			var period = option ? option.getAttribute('data-rate-period') : '';
-			var isCabin = period === 'night';
-			var breakfastIncluded = isCabin && option.getAttribute('data-breakfast-included') === '1';
-			var breakfastAvailable = isCabin && option.getAttribute('data-breakfast-available') === '1';
+			var isCabin = period === 'night' || !!(option && option.value.indexOf('cabina:') === 0);
 			var breakfastRate = isCabin ? Number(option.getAttribute('data-breakfast-nightly')) || 0 : 0;
 
-			if (breakfastIncluded) {
-				breakfast.checked = false;
-				breakfast.disabled = true;
-				breakfastOptionRow.style.display = 'none';
-				breakfastIncludedRow.style.display = '';
-				breakfastEstimateRow.style.display = '';
-				breakfastOutput.textContent = card.getAttribute('data-included-label') || 'Incluido';
-			} else {
-				breakfast.disabled = !breakfastAvailable;
-				if (!breakfastAvailable) breakfast.checked = false;
-				breakfastOptionRow.style.display = breakfastAvailable ? '' : 'none';
-				breakfastIncludedRow.style.display = 'none';
-				breakfastEstimateRow.style.display = breakfastAvailable ? '' : 'none';
-				breakfastOutput.textContent = formatAmount(breakfast.checked ? breakfastRate * nights : 0);
-			}
+			breakfast.disabled = !isCabin;
+			if (!isCabin) breakfast.checked = false;
+			breakfastOptionRow.style.display = isCabin ? '' : 'none';
+			breakfastEstimateRow.style.display = isCabin ? '' : 'none';
+			breakfastOutput.textContent = formatAmount(breakfast.checked ? breakfastRate * nights : 0);
 
 			var accommodationAmount = isCabin ? rate * nights : (option && option.value ? rate : 0);
-			var breakfastAmount = breakfastAvailable && breakfast.checked ? breakfastRate * nights : 0;
+			var breakfastAmount = isCabin && breakfast.checked ? breakfastRate * nights : 0;
 			rateOutput.textContent = option && option.value
 				? formatAmount(rate) + (isCabin ? ' / ' + (card.getAttribute('data-nightly-label') || 'noche') : '')
 				: '—';
 			nightsOutput.textContent = String(nights || (parseInt(stayDays.value, 10) || 0));
 			cabinOutput.textContent = formatAmount(accommodationAmount);
-			if (!breakfastIncluded) breakfastOutput.textContent = formatAmount(breakfastAmount);
+			breakfastOutput.textContent = formatAmount(breakfastAmount);
 			totalOutput.textContent = formatAmount(accommodationAmount + breakfastAmount);
 		}
 

@@ -10,6 +10,7 @@ $id = GETPOSTINT('id');
 $category = GETPOST('category', 'aZ09');
 $ranchTypeId = GETPOSTINT('fk_ranch_type');
 $sortBy = GETPOST('sort_by', 'aZ09');
+$sortDirection = strtoupper(GETPOST('sort_direction', 'aZ09'));
 $token = newToken();
 
 if (in_array($action, array('add', 'update', 'delete'), true)) {
@@ -100,14 +101,19 @@ if (in_array($action, array('create', 'edit'), true)) {
         else print '<a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create&category=salon">'.$langs->trans('NewLounge').'</a>';
         print ' <a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create&category=rancho">Nuevo rancho</a> <a class="butAction" href="'.DOL_URL_ROOT.'/custom/reservas/ranch_types_list.php">'.$langs->trans('ManageRanchTypes').'</a></div>';
     }
-    $sortOptions = array('number'=>'r.number ASC', 'type'=>'t.type ASC', 'price'=>'t.price ASC');
+    $sortOptions = array('number'=>'r.number', 'type'=>'t.type', 'price'=>'t.price');
     if (!isset($sortOptions[$sortBy])) $sortBy = 'number';
+    if (!in_array($sortDirection, array('ASC', 'DESC'), true)) $sortDirection = 'ASC';
     print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-estimate.css', 1).'">';
-    print '<form method="GET" class="reservation-sortbar" id="space-sort"><label class="reservation-sortbar__label" for="space-sort-select">Ordenar por</label><select class="flat reservation-sortbar__select" id="space-sort-select" name="sort_by" onchange="this.form.submit()"><option value="type"'.($sortBy==='type'?' selected':'').'>Tipo</option><option value="price"'.($sortBy==='price'?' selected':'').'>'.$langs->trans('SpacePrice').'</option><option value="number"'.($sortBy==='number'?' selected':'').'>Numero</option></select><a class="reservation-sortbar__reset" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">Limpiar orden</a></form>';
-    print '<table class="noborder centpercent"><tr class="liste_titre"><th>Tipo</th><th>'.$langs->trans('Capacity').'</th><th class="right">'.$langs->trans('SpacePrice').'</th><th>Numero</th><th>Incluye parrilla</th><th></th></tr>';
-    $res=$db->query("SELECT r.rowid,r.number,r.includes_grill,t.type,t.capacity,t.price FROM ".$db->prefix()."reservas_ranch r INNER JOIN ".$db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.entity=".(int)$conf->entity." AND r.active=1 ORDER BY ".$sortOptions[$sortBy]);
+    $ascendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=ASC';
+    $descendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=DESC';
+    print '<form method="GET" class="reservation-sortbar" id="space-sort"><label class="reservation-sortbar__label" for="space-sort-select">Ordenar por</label><select class="flat reservation-sortbar__select" id="space-sort-select" name="sort_by" onchange="this.form.submit()"><option value="type"'.($sortBy==='type'?' selected':'').'>Tipo</option><option value="price"'.($sortBy==='price'?' selected':'').'>'.$langs->trans('SpacePrice').'</option><option value="number"'.($sortBy==='number'?' selected':'').'>Numero</option></select><input type="hidden" name="sort_direction" value="'.$sortDirection.'"><span class="reservation-sortbar__arrows"><a class="reservation-sortbar__direction'.($sortDirection==='ASC'?' is-active':'').'" href="'.dol_escape_htmltag($ascendingUrl).'" title="Ascendente" aria-label="Orden ascendente">↑</a><a class="reservation-sortbar__direction'.($sortDirection==='DESC'?' is-active':'').'" href="'.dol_escape_htmltag($descendingUrl).'" title="Descendente" aria-label="Orden descendente">↓</a></span><a class="reservation-sortbar__reset" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">Limpiar orden</a></form>';
+    print '<table class="noborder centpercent"><tr class="liste_titre"><th>Tipo</th><th>Numero</th><th>'.$langs->trans('Capacity').'</th><th class="right">'.$langs->trans('SpacePrice').'</th><th>Incluye parrilla</th><th></th></tr>';
+    $res=$db->query("SELECT r.rowid,r.number,r.includes_grill,t.type,t.capacity,t.price FROM ".$db->prefix()."reservas_ranch r INNER JOIN ".$db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.entity=".(int)$conf->entity." AND r.active=1 ORDER BY ".$sortOptions[$sortBy].' '.$sortDirection);
     if ($res) while ($r=$db->fetch_object($res)) {
-        print '<tr class="oddeven"><td>'.$langs->trans($r->type).'</td><td>'.(int)$r->capacity.'</td><td class="right">'.reservasPrice($r->price).'</td><td>'.(int)$r->number.'</td><td>'.yn($r->includes_grill).'</td><td class="right">';
+        $typeLabel = $langs->trans($r->type);
+        $typeLabel = ucfirst($typeLabel === $r->type ? $r->type : $typeLabel);
+        print '<tr class="oddeven"><td>'.dol_escape_htmltag($typeLabel).'</td><td>'.(int)$r->number.'</td><td>'.(int)$r->capacity.'</td><td class="right">'.reservasPrice($r->price).'</td><td>'.yn($r->includes_grill).'</td><td class="right">';
         if ($user->hasRight('reservas','booking','write')) print '<a href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=edit&category=rancho&id='.(int)$r->rowid.'">'.$langs->trans('Edit').'</a> ';
         if ($user->hasRight('reservas','booking','delete')) print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="category" value="rancho"><input type="hidden" name="id" value="'.(int)$r->rowid.'"><button class="button">'.$langs->trans('Delete').'</button></form>';
         print '</td></tr>';
