@@ -6,16 +6,20 @@ if (!isModEnabled('reservas')) accessforbidden();
 if (!$user->hasRight('reservas', 'booking', 'read')) accessforbidden();
 $action = GETPOST('action', 'aZ09');
 $id = GETPOSTINT('id');
+if (in_array($action, array('edit', 'update'), true)) accessforbidden();
 $token = newToken();
 $statuses = array('pending', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show');
 $labels = array('pending'=>'ReservationStatusPending', 'confirmed'=>'ReservationStatusConfirmed', 'in_progress'=>'ReservationStatusInProgress', 'completed'=>'ReservationStatusCompleted', 'cancelled'=>'ReservationStatusCancelled', 'no_show'=>'ReservationStatusNoShow');
 $f = array('fk_soc'=>GETPOSTINT('fk_soc'), 'resource_type'=>GETPOST('resource_type', 'aZ09'), 'fk_space'=>GETPOSTINT('fk_space'), 'check_in'=>GETPOST('check_in', 'alphanohtml'), 'check_out'=>GETPOST('check_out', 'alphanohtml'), 'include_breakfast'=>GETPOSTINT('include_breakfast'), 'status'=>GETPOST('status', 'aZ09') ?: 'pending');
+$resourceCategory = GETPOST('resource_category', 'aZ09');
+if (!in_array($resourceCategory, array('cabina', 'rancho', 'salon'), true)) $resourceCategory = in_array($f['resource_type'], array('cabina', 'rancho', 'salon'), true) ? $f['resource_type'] : 'cabina';
 $passType = GETPOST('pass_type', 'aZ09');
 if (!$passType && $action === 'edit' && $id > 0) {
 	$existingPass = $db->query("SELECT day_pass FROM ".$db->prefix()."reservas_booking WHERE rowid=".(int)$id." AND entity=".(int)$conf->entity);
 	if ($existingPass && ($existingBooking = $db->fetch_object($existingPass))) $passType = ((int) $existingBooking->day_pass === 1) ? 'day' : 'overnight';
 }
 if (!in_array($passType, array('day', 'overnight'), true)) $passType = 'overnight';
+if ($resourceCategory === 'rancho' || $f['resource_type'] === 'rancho') $passType = 'day';
 $dayPass = $passType === 'day';
 $checkInTime = getDolGlobalString($dayPass ? 'RESERVAS_DAY_CHECKIN_TIME' : 'RESERVAS_CHECKIN_TIME', $dayPass ? '09:00' : '14:00');
 $checkOutTime = getDolGlobalString($dayPass ? 'RESERVAS_DAY_CHECKOUT_TIME' : 'RESERVAS_CHECKOUT_TIME', $dayPass ? '18:00' : '11:00');
@@ -23,11 +27,10 @@ $discountMinNights = max(1, getDolGlobalInt('RESERVAS_DISCOUNT_MIN_NIGHTS', 3));
 $discountPercent = max(0, min(100, (float) getDolGlobalString('RESERVAS_DISCOUNT_PERCENT', '0')));
 $checkInDate = GETPOST('check_in_date', 'alphanohtml');
 $checkOutDate = GETPOST('check_out_date', 'alphanohtml');
+if ($resourceCategory === 'rancho' || $f['resource_type'] === 'rancho') $checkOutDate = $checkInDate;
 if ($checkInDate) $f['check_in'] = $checkInDate.'T'.$checkInTime;
 if ($checkOutDate) $f['check_out'] = $checkOutDate.'T'.$checkOutTime;
 $availabilitySearch = GETPOST('availability_search', 'int');
-$resourceCategory = GETPOST('resource_category', 'aZ09');
-if (!in_array($resourceCategory, array('cabina', 'rancho', 'salon'), true)) $resourceCategory = in_array($f['resource_type'], array('cabina', 'rancho', 'salon'), true) ? $f['resource_type'] : 'cabina';
 $availabilityStart = DateTime::createFromFormat('!Y-m-d', $checkInDate);
 $availabilityEndDay = DateTime::createFromFormat('!Y-m-d', $checkOutDate);
 $availabilityValid = $availabilityStart && $availabilityEndDay && $availabilityStart->format('Y-m-d') === $checkInDate && $availabilityEndDay->format('Y-m-d') === $checkOutDate && $availabilityStart <= $availabilityEndDay;
@@ -35,6 +38,13 @@ $availabilityEnd = $availabilityEndDay ? clone $availabilityEndDay : false;
 if ($availabilityEnd) $availabilityEnd->modify('+1 day');
 $sortBy = GETPOST('sort_by', 'aZ09');
 $sortDirection = strtoupper(GETPOST('sort_direction', 'aZ09'));
+$calendarDateInput = GETPOST('calendar_date', 'alphanohtml');
+$calendarDate = DateTime::createFromFormat('!Y-m-d', $calendarDateInput);
+if (!$calendarDate || $calendarDate->format('Y-m-d') !== $calendarDateInput) $calendarDate = new DateTime('today');
+$calendarMonth = clone $calendarDate;
+$calendarMonth->modify('first day of this month');
+$calendarMonthEnd = clone $calendarMonth;
+$calendarMonthEnd->modify('last day of this month');
 
 /* Actions */
 if (in_array($action, array('add', 'update', 'delete'), true)) {
@@ -57,8 +67,13 @@ if (in_array($action, array('add', 'update', 'delete'), true)) {
 		}
 		$start = DateTime::createFromFormat('!Y-m-d\TH:i', $f['check_in']);
 		$end = DateTime::createFromFormat('!Y-m-d\TH:i', $f['check_out']);
-		if ($start) $start->setTime((int) substr($checkInTime, 0, 2), (int) substr($checkInTime, 3, 2));
-		if ($end) $end->setTime((int) substr($checkOutTime, 0, 2), (int) substr($checkOutTime, 3, 2));
+		if ($f['resource_type'] === 'rancho') {
+			if ($start) $start->setTime(0, 0, 0);
+			if ($end) $end->setTime(23, 59, 59);
+		} else {
+			if ($start) $start->setTime((int) substr($checkInTime, 0, 2), (int) substr($checkInTime, 3, 2));
+			if ($end) $end->setTime((int) substr($checkOutTime, 0, 2), (int) substr($checkOutTime, 3, 2));
+		}
 		$errors = array();
 		if (!$f['fk_soc'] || !$f['fk_space'] || !$start || !$end || $start >= $end) $errors[] = $langs->trans('ReservationRequiredFields');
 		if ($dayPass && $start && $end && $start->format('Y-m-d') !== $end->format('Y-m-d')) $errors[] = 'El pase del día debe usar la misma fecha de entrada y salida.';
@@ -137,16 +152,19 @@ if (in_array($action, array('add', 'update', 'delete'), true)) {
 /* Views */
 llxHeader('', $langs->trans('Reservations'));
 print load_fiche_titre($langs->trans('Reservations'));
-$isForm = in_array($action, array('create','edit','add','update'), true);
+$isForm = in_array($action, array('create','add'), true);
 if ($isForm && $user->hasRight('reservas','booking','write')) {
 	if (in_array($action, array('edit','update'), true) && $id && !$f['check_in']) {
 		$q = $db->query("SELECT * FROM ".$db->prefix()."reservas_booking WHERE rowid=".(int) $id." AND entity=".(int) $conf->entity);
-	if ($q && ($r = $db->fetch_object($q))) { $f['fk_soc']=(int)$r->fk_soc; $f['resource_type']=$r->resource_type; $f['fk_space']=(int)$r->fk_space; $f['check_in']=str_replace(' ','T',substr($r->check_in,0,10)); $f['check_out']=str_replace(' ','T',substr($r->check_out,0,10)); $f['include_breakfast']=(int)$r->includes_breakfast; $f['status']=$r->status; }
+	if ($q && ($r = $db->fetch_object($q))) { $f['fk_soc']=(int)$r->fk_soc; $f['resource_type']=$r->resource_type; $resourceCategory=$r->resource_type; $f['fk_space']=(int)$r->fk_space; $f['check_in']=str_replace(' ','T',substr($r->check_in,0,10)); $f['check_out']=str_replace(' ','T',substr($r->check_out,0,10)); $f['include_breakfast']=(int)$r->includes_breakfast; $f['status']=$r->status; }
 	}
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-availability.css', 1).'">';
-print '<section class="reservation-availability"><div class="reservation-availability__intro"><span class="reservation-availability__eyebrow">RESERVAS</span><h2>Encuentra un espacio libre</h2><p>Consulta primero las cabinas libres para las fechas de tu visita.</p></div><form method="GET" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'" class="reservation-availability__search"><input type="hidden" name="action" value="create"><label>Tipo de espacio<select id="reservation-resource-category" name="resource_category" required><option value="cabina"'.($resourceCategory==='cabina'?' selected':'').'>Cabina</option><option value="rancho"'.($resourceCategory==='rancho'?' selected':'').'>Rancho</option><option value="salon"'.($resourceCategory==='salon'?' selected':'').'>Salón</option></select></label><label>Entrada<input type="date" name="check_in_date" required value="'.dol_escape_htmltag(substr($f['check_in'], 0, 10)).'"></label><label>Salida<input type="date" name="check_out_date" required value="'.dol_escape_htmltag(substr($f['check_out'], 0, 10)).'"></label><button class="button" type="submit" name="availability_search" value="1">Consultar fechas</button></form>';
-	if ($availabilitySearch && !$availabilityValid) print '<div class="reservation-availability__message reservation-availability__message--error">Selecciona fechas válidas; la salida puede ser el mismo día o una fecha posterior.</div>';
-	elseif ($availabilitySearch && $availabilityValid) print '<div class="reservation-availability__message">Disponibilidad revisada del <strong>'.dol_print_date($availabilityStart->getTimestamp(), 'day').'</strong> al <strong>'.dol_print_date($availabilityEndDay->getTimestamp(), 'day').'</strong>. Selecciona una cabina libre y después el tipo de pase.</div>';
+	print '<section class="reservation-availability"><div class="reservation-availability__intro"><span class="reservation-availability__eyebrow">RESERVAS</span><h2>Encuentra un espacio libre</h2><p>Consulta disponibilidad por fecha y selecciona el espacio que quieres reservar.</p></div><form method="GET" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'" class="reservation-availability__search"><input type="hidden" name="action" value="create"><label>Tipo de espacio<select id="reservation-resource-category" name="resource_category" onchange="this.form.noValidate=true;this.form.submit()" required><option value="cabina"'.($resourceCategory==='cabina'?' selected':'').'>Cabina</option><option value="rancho"'.($resourceCategory==='rancho'?' selected':'').'>Rancho</option><option value="salon"'.($resourceCategory==='salon'?' selected':'').'>Salón</option></select></label>';
+	if ($resourceCategory === 'rancho') print '<label>Día de reserva<input type="date" name="check_in_date" required value="'.dol_escape_htmltag($checkInDate ?: substr($f['check_in'], 0, 10)).'"></label>';
+	else print '<label>Entrada<input type="date" name="check_in_date" required value="'.dol_escape_htmltag(substr($f['check_in'], 0, 10)).'"></label><label>Salida<input type="date" name="check_out_date" required value="'.dol_escape_htmltag(substr($f['check_out'], 0, 10)).'"></label>';
+	print '<button class="button" type="submit" name="availability_search" value="1">Consultar fechas</button></form>';
+	if ($availabilitySearch && !$availabilityValid) print '<div class="reservation-availability__message reservation-availability__message--error">Selecciona una fecha válida para consultar disponibilidad.</div>';
+	elseif ($availabilitySearch && $availabilityValid) print '<div class="reservation-availability__message">Disponibilidad revisada '.($resourceCategory === 'rancho' ? 'para el ' : 'del ').'<strong>'.dol_print_date($availabilityStart->getTimestamp(), 'day').'</strong>'.($resourceCategory === 'rancho' ? '' : ' al <strong>'.dol_print_date($availabilityEndDay->getTimestamp(), 'day').'</strong>').'. Selecciona un espacio disponible.</div>';
 	print '</section>';
 	if ($action !== 'create' || ($availabilitySearch && $availabilityValid)) {
 	print '<form id="reservation-booking-form" method="POST" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="'.(in_array($action,array('edit','update'),true)?'update':'add').'">';
@@ -156,11 +174,15 @@ print '<section class="reservation-availability"><div class="reservation-availab
 	if ($clients) while($c=$db->fetch_object($clients)) print '<option value="'.(int)$c->rowid.'"'.((int)$f['fk_soc']===(int)$c->rowid?' selected':'').'>'.dol_escape_htmltag($c->nom).'</option>';
 	print '</select></td></tr><tr><td>'.$langs->trans('Resource').'</td><td><select class="minwidth300" name="resource_choice" required><option value="">'.$langs->trans('ReservationSelectSpace').'</option>';
 	$cabinAvailabilityCards = array();
+	$ranchAvailabilityCards = array();
 	$cabinPeriodsById = array();
 	$periodsQuery = $db->query("SELECT rowid,fk_space,check_in,check_out FROM ".$db->prefix()."reservas_booking WHERE resource_type='cabina' AND entity=".(int)$conf->entity." AND status NOT IN ('cancelled','completed')");
 	if ($periodsQuery) while ($periodRow = $db->fetch_object($periodsQuery)) $cabinPeriodsById[(int)$periodRow->fk_space][] = array('start'=>$periodRow->check_in,'end'=>$periodRow->check_out,'booking_id'=>(int)$periodRow->rowid);
 	$legacyPeriodsQuery = $db->query("SELECT r.fk_cabin,r.check_in,r.check_out FROM ".$db->prefix()."cabinas_rental r LEFT JOIN ".$db->prefix()."reservas_booking b ON b.legacy_id=r.rowid AND b.entity=r.entity WHERE b.rowid IS NULL AND r.entity=".(int)$conf->entity." AND r.status NOT IN ('cancelled','completed','no_show')");
 	if ($legacyPeriodsQuery) while ($periodRow = $db->fetch_object($legacyPeriodsQuery)) $cabinPeriodsById[(int)$periodRow->fk_cabin][] = array('start'=>$periodRow->check_in,'end'=>$periodRow->check_out);
+	$ranchPeriodsById = array();
+	$ranchPeriodsQuery = $db->query("SELECT rowid,fk_space,check_in,check_out FROM ".$db->prefix()."reservas_booking WHERE resource_type='rancho' AND entity=".(int)$conf->entity." AND status NOT IN ('cancelled','completed')");
+	if ($ranchPeriodsQuery) while ($periodRow = $db->fetch_object($ranchPeriodsQuery)) $ranchPeriodsById[(int)$periodRow->fk_space][] = array('start'=>$periodRow->check_in,'end'=>$periodRow->check_out,'booking_id'=>(int)$periodRow->rowid);
 	foreach(array('rancho'=>'Ranchos','cabina'=>'Cabins','salon'=>'Lounges') as $type=>$group) {
 		print '<optgroup label="'.$langs->trans($group).'" data-resource-category="'.$type.'">';
 		if($type==='cabina') $rs=$db->query("SELECT c.rowid,c.number,t.type AS label,t.price_per_night AS price,t.includes_breakfast,t.breakfast_price FROM ".$db->prefix()."cabinas_cabin c INNER JOIN ".$db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.entity=".(int)$conf->entity." ORDER BY c.number");
@@ -171,6 +193,7 @@ print '<section class="reservation-availability"><div class="reservation-availab
 			$name = $type === 'cabina' ? $langs->trans('CabinNumber').' '.$r->number.' - '.$r->label : ($type === 'rancho' ? $langs->trans('Rancho').' '.$r->number.' ('.$langs->trans($r->label).')' : $langs->trans('Lounge').' ('.$langs->trans('Capacity').': '.$r->capacity.')');
 			$breakfastAvailable = $type === 'cabina';
 			$cabinUnavailable = false;
+			$ranchUnavailable = false;
 			$cabinPeriods = $type === 'cabina' ? ($cabinPeriodsById[(int)$r->rowid] ?? array()) : array();
 			if ($type === 'cabina' && $availabilitySearch && $availabilityValid) {
 				$rangeStart = $availabilityStart->format('Y-m-d H:i:s');
@@ -180,8 +203,16 @@ print '<section class="reservation-availability"><div class="reservation-availab
 					if ($period['start'] < $rangeEnd && $period['end'] > $rangeStart) { $cabinUnavailable = true; break; }
 				}
 			}
+			if ($type === 'rancho' && $availabilitySearch && $availabilityValid) {
+				foreach (($ranchPeriodsById[(int)$r->rowid] ?? array()) as $period) {
+					if (in_array($action, array('edit', 'update'), true) && $id && (int)$period['booking_id'] === (int)$id) continue;
+					if ($period['start'] < $availabilityEnd->format('Y-m-d H:i:s') && $period['end'] > $availabilityStart->format('Y-m-d H:i:s')) { $ranchUnavailable = true; break; }
+				}
+			}
 			if ($type === 'cabina') $cabinAvailabilityCards[] = array('value'=>$value,'number'=>$r->number,'label'=>$r->label,'price'=>$r->price,'unavailable'=>$cabinUnavailable);
-			print '<option value="'.$value.'" data-base-label="'.dol_escape_htmltag($name).'" data-price="'.(float)$r->price.'" data-breakfast-available="'.($breakfastAvailable?1:0).'" data-breakfast-included="0" data-breakfast-nightly="'.($type==='cabina'?(float)$r->breakfast_price:0).'" data-rate-period="'.($type==='cabina'?'night':'stay').'"'.($cabinUnavailable?' disabled':'').($f['resource_type'].':'.$f['fk_space']===$value?' selected':'').'>'.dol_escape_htmltag($name).' — '.reservasPrice($r->price).($type==='cabina'?' / '.$langs->trans('ReservationNightly'):'').($cabinUnavailable?' — Ocupada':'').'</option>';
+			if ($type === 'rancho') $ranchAvailabilityCards[] = array('value'=>$value,'number'=>$r->number,'label'=>$r->label,'price'=>$r->price,'unavailable'=>$ranchUnavailable);
+			$isUnavailable = $type === 'cabina' ? $cabinUnavailable : ($type === 'rancho' ? $ranchUnavailable : false);
+			print '<option value="'.$value.'" data-base-label="'.dol_escape_htmltag($name).'" data-price="'.(float)$r->price.'" data-breakfast-available="'.($breakfastAvailable?1:0).'" data-breakfast-included="0" data-breakfast-nightly="'.($type==='cabina'?(float)$r->breakfast_price:0).'" data-rate-period="'.($type==='cabina'?'night':'stay').'"'.($isUnavailable?' disabled':'').($f['resource_type'].':'.$f['fk_space']===$value?' selected':'').'>'.dol_escape_htmltag($name).' — '.reservasPrice($r->price).($type==='cabina'?' / '.$langs->trans('ReservationNightly'):'').($isUnavailable?' — Ocupado':'').'</option>';
 		}
 		print '</optgroup>';
 	}
@@ -210,18 +241,35 @@ if ($resourceCategory === 'cabina') {
 	}
 	print '</td></tr>';
 }
-print '<tr><td>Tipo de pase</td><td><select name="pass_type" required>'.(($action === 'create' && $availabilitySearch) ? '<option value="" selected>Selecciona después de elegir cabina</option>' : '').'<option value="day"'.($dayPass && !($action === 'create' && $availabilitySearch)?' selected':'').'>Pase del día</option><option value="overnight"'.(!$dayPass && !($action === 'create' && $availabilitySearch)?' selected':'').'>Pase normal (una noche o más)</option></select></td></tr>';
-print '<tr><td>'.$langs->trans('CheckIn').' (<span id="reservation-checkin-time" data-day="'.dol_escape_htmltag(getDolGlobalString('RESERVAS_DAY_CHECKIN_TIME','09:00')).'" data-overnight="'.dol_escape_htmltag(getDolGlobalString('RESERVAS_CHECKIN_TIME','14:00')).'">'.dol_escape_htmltag($checkInTime).'</span>)</td><td><input type="date" name="check_in_date" required value="'.dol_escape_htmltag(substr($f['check_in'], 0, 10)).'"></td></tr>';
-print '<tr><td>'.$langs->trans('CheckOut').' (<span id="reservation-checkout-time" data-day="'.dol_escape_htmltag(getDolGlobalString('RESERVAS_DAY_CHECKOUT_TIME','18:00')).'" data-overnight="'.dol_escape_htmltag(getDolGlobalString('RESERVAS_CHECKOUT_TIME','11:00')).'">'.dol_escape_htmltag($checkOutTime).'</span>)</td><td><input type="date" name="check_out_date" required value="'.dol_escape_htmltag(substr($f['check_out'], 0, 10)).'"></td></tr>';
-print '<tr id="reservation-nights-row"'.($dayPass && !($action === 'create' && $availabilitySearch) ? ' style="display:none"' : '').'><td>'.$langs->trans('ReservationNights').'</td><td><input type="number" min="1" step="1" name="stay_days" value="'.(int)$stayDays.'" required></td></tr>';
-print '<tr id="reservation-breakfast-option"><td>'.$langs->trans('IncludeBreakfast').'</td><td><input type="checkbox" name="include_breakfast" value="1"'.($f['include_breakfast']?' checked':'').'></td></tr>';
+	if ($resourceCategory === 'rancho') {
+		print '<tr><td colspan="2"><div class="reservation-cabin-results">';
+		if (!$availabilitySearch || !$availabilityValid) print '<div class="reservation-cabin-results__heading"><div><h3>Disponibilidad de ranchos</h3><p>Consulta una fecha para ver qué ranchos están libres.</p></div></div>';
+		else print '<div class="reservation-cabin-results__heading"><div><h3>Ranchos disponibles</h3><p>'.(int)count(array_filter($ranchAvailabilityCards, function ($space) { return !$space['unavailable']; })).' de '.count($ranchAvailabilityCards).' libres para este día</p></div><span class="reservation-cabin-results__legend"><i class="is-available"></i> Disponible <i class="is-busy"></i> Ocupado</span></div><div class="reservation-cabin-grid">';
+		if ($availabilitySearch && $availabilityValid) {
+		foreach ($ranchAvailabilityCards as $ranchCard) print '<article class="reservation-cabin-card'.($ranchCard['unavailable']?' is-busy':' is-available').'" data-cabin-card-value="'.dol_escape_htmltag($ranchCard['value']).'"><div class="reservation-cabin-card__top"><span class="reservation-cabin-card__icon" aria-hidden="true">⌂</span><span class="reservation-cabin-card__status">'.($ranchCard['unavailable']?'Ocupado':'Disponible').'</span></div><h4>Rancho '.dol_escape_htmltag($ranchCard['number']).'</h4><p>'.dol_escape_htmltag($langs->trans($ranchCard['label'])).'</p><strong class="reservation-cabin-card__price">'.reservasPrice($ranchCard['price']).' <small>/ día</small></strong>'.($ranchCard['unavailable']?'<span class="reservation-cabin-card__unavailable">No disponible este día</span>':'<button type="button" class="button reservation-cabin-card__select" data-space-value="'.dol_escape_htmltag($ranchCard['value']).'">Seleccionar rancho</button>').'</article>';
+		if (!$ranchAvailabilityCards) print '<p class="reservation-cabin-results__empty">No hay ranchos registrados.</p>';
+		print '</div>';
+		}
+		print '</div></td></tr>';
+	}
+	if ($resourceCategory === 'rancho') {
+		print '<tr><td>Día de reserva</td><td><input type="date" name="check_in_date" required value="'.dol_escape_htmltag(substr($f['check_in'], 0, 10)).'"></td></tr>';
+		print '<tr style="display:none"><td colspan="2"><input type="hidden" name="pass_type" value="day"><input type="hidden" name="check_out_date" value="'.dol_escape_htmltag(substr($f['check_in'], 0, 10)).'"><input type="hidden" name="stay_days" value="1"></td></tr>';
+		print '<tr id="reservation-breakfast-option" style="display:none"><td colspan="2"><input type="hidden" name="include_breakfast" value="0"></td></tr>';
+	} else {
+		print '<tr><td>Tipo de pase</td><td><select name="pass_type" required>'.(($action === 'create' && $availabilitySearch) ? '<option value="" selected>Selecciona después de elegir cabina</option>' : '').'<option value="day"'.($dayPass && !($action === 'create' && $availabilitySearch)?' selected':'').'>Pase del día</option><option value="overnight"'.(!$dayPass && !($action === 'create' && $availabilitySearch)?' selected':'').'>Pase normal (una noche o más)</option></select></td></tr>';
+		print '<tr><td>'.$langs->trans('CheckIn').' (<span id="reservation-checkin-time" data-day="'.dol_escape_htmltag(getDolGlobalString('RESERVAS_DAY_CHECKIN_TIME','09:00')).'" data-overnight="'.dol_escape_htmltag(getDolGlobalString('RESERVAS_CHECKIN_TIME','14:00')).'">'.dol_escape_htmltag($checkInTime).'</span>)</td><td><input type="date" name="check_in_date" required value="'.dol_escape_htmltag(substr($f['check_in'], 0, 10)).'"></td></tr>';
+		print '<tr><td>'.$langs->trans('CheckOut').' (<span id="reservation-checkout-time" data-day="'.dol_escape_htmltag(getDolGlobalString('RESERVAS_DAY_CHECKOUT_TIME','18:00')).'" data-overnight="'.dol_escape_htmltag(getDolGlobalString('RESERVAS_CHECKOUT_TIME','11:00')).'">'.dol_escape_htmltag($checkOutTime).'</span>)</td><td><input type="date" name="check_out_date" required value="'.dol_escape_htmltag(substr($f['check_out'], 0, 10)).'"></td></tr>';
+		print '<tr id="reservation-nights-row"'.($dayPass && !($action === 'create' && $availabilitySearch) ? ' style="display:none"' : '').'><td>'.$langs->trans('ReservationNights').'</td><td><input type="number" min="1" step="1" name="stay_days" value="'.(int)$stayDays.'" required></td></tr>';
+		print '<tr id="reservation-breakfast-option"><td>'.$langs->trans('IncludeBreakfast').'</td><td><input type="checkbox" name="include_breakfast" value="1"'.($f['include_breakfast']?' checked':'').'></td></tr>';
+	}
 print '<tr><td>'.$langs->trans('Status').'</td><td><select name="status">';
 foreach($statuses as $s) print '<option value="'.$s.'"'.($f['status']===$s?' selected':'').'>'.$langs->trans($labels[$s]).'</option>';
 	print '</select></td></tr></table>';
-print '<section id="reservation-estimate" class="reservation-estimate" data-currency="CRC" data-included-label="'.dol_escape_htmltag($langs->trans('ReservationIncluded')).'" data-nightly-label="'.dol_escape_htmltag($langs->trans('ReservationNightly')).'" aria-live="polite"><div class="reservation-estimate__heading"><div><span class="reservation-estimate__eyebrow">CRC</span><h3>'.$langs->trans('ReservationEstimate').'</h3></div><span class="reservation-estimate__nights"><strong id="estimate-nights">'.(int)$stayDays.'</strong> '.$langs->trans('ReservationNights').'</span></div><div class="reservation-estimate__details"><div class="reservation-estimate__item"><span>'.$langs->trans('ReservationRate').'</span><strong id="estimate-rate">—</strong></div><div class="reservation-estimate__item"><span>'.$langs->trans('ReservationCabinAmount').'</span><strong id="estimate-cabin-amount">—</strong></div><div id="reservation-estimate-discount-row" class="reservation-estimate__item"><span>Descuento por estancia</span><strong id="estimate-discount-amount">—</strong></div><div id="reservation-estimate-breakfast-row" class="reservation-estimate__item"><span>Desayuno incluido</span><strong><span id="estimate-breakfast-included">No</span> · <span id="estimate-breakfast-amount">—</span></strong></div></div><div class="reservation-estimate__total"><span>'.$langs->trans('Total').'</span><strong id="estimate-total">—</strong></div></section>';
+	print '<section id="reservation-estimate" class="reservation-estimate" data-is-ranch="'.($resourceCategory === 'rancho' ? '1' : '0').'" data-currency="CRC" data-included-label="'.dol_escape_htmltag($langs->trans('ReservationIncluded')).'" data-nightly-label="'.dol_escape_htmltag($langs->trans('ReservationNightly')).'" aria-live="polite"><div class="reservation-estimate__heading"><div><span class="reservation-estimate__eyebrow">CRC</span><h3>'.$langs->trans('ReservationEstimate').'</h3></div><span class="reservation-estimate__nights"><strong id="estimate-nights">'.(int)$stayDays.'</strong> '.($resourceCategory === 'rancho' ? 'día' : $langs->trans('ReservationNights')).'</span></div><div class="reservation-estimate__details"><div class="reservation-estimate__item"><span>'.$langs->trans('ReservationRate').'</span><strong id="estimate-rate">—</strong></div><div class="reservation-estimate__item"><span>'.($resourceCategory === 'rancho' ? 'Importe del rancho' : $langs->trans('ReservationCabinAmount')).'</span><strong id="estimate-cabin-amount">—</strong></div><div id="reservation-estimate-discount-row" class="reservation-estimate__item"><span>Descuento por estancia</span><strong id="estimate-discount-amount">—</strong></div><div id="reservation-estimate-breakfast-row" class="reservation-estimate__item"><span>Desayuno incluido</span><strong><span id="estimate-breakfast-included">No</span> · <span id="estimate-breakfast-amount">—</span></strong></div></div><div class="reservation-estimate__total"><span>'.$langs->trans('Total').'</span><strong id="estimate-total">—</strong></div></section>';
 	print '<div class="center reservation-form-actions"><input class="button" type="submit" value="'.$langs->trans('Save').'"> <a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">'.$langs->trans('Cancel').'</a></div></form>';
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-estimate.css', 1).'">';
-	print '<script>(function(){var c=document.querySelector("[name=resource_choice]"),t=document.querySelector("[name=resource_type]"),i=document.querySelector("[name=fk_space]"),category=document.getElementById("reservation-resource-category"),categoryPost=document.getElementById("reservation-resource-category-value");function sync(){var p=c.value.split(":");t.value=p[0]||"";i.value=p[1]||"";}function filterResources(){var selected=category.value;c.querySelectorAll("optgroup").forEach(function(group){group.hidden=group.getAttribute("data-resource-category")!==selected;});if(c.selectedOptions.length&&c.selectedOptions[0].parentElement.getAttribute("data-resource-category")!==selected)c.value="";categoryPost.value=selected;sync();}category.addEventListener("change",filterResources);c.addEventListener("change",sync);document.addEventListener("click",function(event){var b=event.target.closest("[data-cabin-value]");if(!b)return;category.value="cabina";filterResources();c.value=b.getAttribute("data-cabin-value");sync();c.dispatchEvent(new Event("change",{bubbles:true}));c.scrollIntoView({behavior:"smooth",block:"center"});});filterResources();sync();})();</script><script defer src="'.dol_buildpath('/reservas/js/reservation-estimate.js', 1).'?v=20261029-nights-availability-sync1"></script>';
+	print '<script>(function(){var c=document.querySelector("[name=resource_choice]"),t=document.querySelector("[name=resource_type]"),i=document.querySelector("[name=fk_space]"),category=document.getElementById("reservation-resource-category"),categoryPost=document.getElementById("reservation-resource-category-value");function sync(){var p=c.value.split(":");t.value=p[0]||"";i.value=p[1]||"";}function filterResources(){var selected=category.value;c.querySelectorAll("optgroup").forEach(function(group){group.hidden=group.getAttribute("data-resource-category")!==selected;});if(c.selectedOptions.length&&c.selectedOptions[0].parentElement.getAttribute("data-resource-category")!==selected)c.value="";categoryPost.value=selected;sync();}category.addEventListener("change",filterResources);c.addEventListener("change",sync);document.addEventListener("click",function(event){var b=event.target.closest("[data-space-value], [data-cabin-value]");if(!b)return;var value=b.getAttribute("data-space-value")||b.getAttribute("data-cabin-value");category.value=value.split(":")[0];filterResources();c.value=value;sync();c.dispatchEvent(new Event("change",{bubbles:true}));c.scrollIntoView({behavior:"smooth",block:"center"});});filterResources();sync();})();</script><script defer src="'.dol_buildpath('/reservas/js/reservation-estimate.js', 1).'?v=20261029-ranch-day-reservations"></script>';
 	}
 } else {
 	if ($user->hasRight('reservas','booking','write')) print '<div class="tabsAction"><a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create">'.$langs->trans('NewReservation').'</a></div>';
@@ -232,14 +280,64 @@ print '<section id="reservation-estimate" class="reservation-estimate" data-curr
 	$ascendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=ASC';
 	$descendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=DESC';
 	print '<form method="GET" class="reservation-sortbar" id="reservation-sort"><label class="reservation-sortbar__label" for="reservation-sort-select">Ordenar por</label><select class="flat reservation-sortbar__select" id="reservation-sort-select" name="sort_by" onchange="this.form.submit()"><option value="type"'.($sortBy==='type'?' selected':'').'>Tipo</option><option value="price"'.($sortBy==='price'?' selected':'').'>'.$langs->trans('Total').'</option><option value="number"'.($sortBy==='number'?' selected':'').'>Numero</option></select><input type="hidden" name="sort_direction" value="'.$sortDirection.'"><span class="reservation-sortbar__arrows"><a class="reservation-sortbar__direction'.($sortDirection==='ASC'?' is-active':'').'" href="'.dol_escape_htmltag($ascendingUrl).'" title="Ascendente" aria-label="Orden ascendente">↑</a><a class="reservation-sortbar__direction'.($sortDirection==='DESC'?' is-active':'').'" href="'.dol_escape_htmltag($descendingUrl).'" title="Descendente" aria-label="Orden descendente">↓</a></span><a class="reservation-sortbar__reset" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">Limpiar orden</a></form>';
+	$calendarBookings = array();
+	$monthStartSql = $db->escape($calendarMonth->format('Y-m-d 00:00:00'));
+	$monthEndExclusive = clone $calendarMonthEnd;
+	$monthEndExclusive->modify('+1 day');
+	$monthEndSql = $db->escape($monthEndExclusive->format('Y-m-d 00:00:00'));
+	$calendarSql = "SELECT b.rowid,b.resource_type,b.fk_space,b.check_in,b.check_out,b.day_pass,b.status,s.nom AS customer,CASE WHEN b.resource_type='cabina' THEN CONCAT('Cabina ',c.number) WHEN b.resource_type='rancho' THEN CONCAT('Rancho ',r.number) ELSE CONCAT('Salón ',l.rowid) END AS space_name FROM ".$db->prefix()."reservas_booking b INNER JOIN ".$db->prefix()."societe s ON s.rowid=b.fk_soc LEFT JOIN ".$db->prefix()."cabinas_cabin c ON b.resource_type='cabina' AND c.rowid=b.fk_space AND c.entity=b.entity LEFT JOIN ".$db->prefix()."reservas_ranch r ON b.resource_type='rancho' AND r.rowid=b.fk_space AND r.entity=b.entity LEFT JOIN ".$db->prefix()."reservas_lounge l ON b.resource_type='salon' AND l.rowid=b.fk_space AND l.entity=b.entity WHERE b.entity=".(int)$conf->entity." AND b.status NOT IN ('cancelled','no_show') AND b.check_in<'".$monthEndSql."' AND b.check_out>='".$monthStartSql."'";
+	$calendarResult = $db->query($calendarSql);
+	if ($calendarResult) while ($booking = $db->fetch_object($calendarResult)) $calendarBookings[] = array('resource_type'=>$booking->resource_type,'space_name'=>$booking->space_name,'customer'=>$booking->customer,'check_in'=>$booking->check_in,'check_out'=>$booking->check_out,'day_pass'=>(int)$booking->day_pass,'status'=>$booking->status);
+	$legacyCalendarSql = "SELECT s.nom AS customer,c.number,r.check_in,r.check_out,r.status FROM ".$db->prefix()."cabinas_rental r INNER JOIN ".$db->prefix()."societe s ON s.rowid=r.fk_soc INNER JOIN ".$db->prefix()."cabinas_cabin c ON c.rowid=r.fk_cabin AND c.entity=r.entity LEFT JOIN ".$db->prefix()."reservas_booking b ON b.legacy_id=r.rowid AND b.entity=r.entity WHERE b.rowid IS NULL AND r.entity=".(int)$conf->entity." AND r.status NOT IN ('cancelled','completed','no_show') AND r.check_in<'".$monthEndSql."' AND r.check_out>='".$monthStartSql."'";
+	$legacyCalendarResult = $db->query($legacyCalendarSql);
+	if ($legacyCalendarResult) while ($booking = $db->fetch_object($legacyCalendarResult)) $calendarBookings[] = array('resource_type'=>'cabina','space_name'=>'Cabina '.$booking->number,'customer'=>$booking->customer,'check_in'=>$booking->check_in,'check_out'=>$booking->check_out,'day_pass'=>0,'status'=>$booking->status);
+	$bookingsByDay = array();
+	foreach ($calendarBookings as $booking) {
+		$bookingStart = new DateTime(substr($booking['check_in'], 0, 10));
+		$bookingEnd = new DateTime(substr($booking['check_out'], 0, 10));
+		if (!$booking['day_pass'] && $bookingEnd > $bookingStart) $bookingEnd->modify('-1 day');
+		$day = clone $bookingStart;
+		while ($day <= $bookingEnd) {
+			$key = $day->format('Y-m-d');
+			if ($key >= $calendarMonth->format('Y-m-d') && $key <= $calendarMonthEnd->format('Y-m-d')) $bookingsByDay[$key][] = $booking;
+			$day->modify('+1 day');
+		}
+	}
+	$previousMonth = clone $calendarMonth; $previousMonth->modify('-1 month');
+	$nextMonth = clone $calendarMonth; $nextMonth->modify('+1 month');
+	$calendarMonthLabel = dol_print_date($calendarMonth->getTimestamp(), '%B %Y');
+	$weekdays = array('Lun','Mar','Mié','Jue','Vie','Sáb','Dom');
+	$offset = ((int)$calendarMonth->format('N')) - 1;
+	$calendarDays = (int)$calendarMonthEnd->format('j');
+	$selectedKey = $calendarDate->format('Y-m-d');
+	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-calendar.css', 1).'">';
+	print '<section class="reservation-calendar"><header class="reservation-calendar__header"><div><span class="reservation-calendar__eyebrow">RESERVAS</span><h2>Calendario de espacios</h2><p>Elige un día para consultar qué espacios están reservados.</p></div><nav aria-label="Navegar por mes"><a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$previousMonth->format('Y-m-d')).'" aria-label="Mes anterior">‹</a><strong>'.dol_escape_htmltag($calendarMonthLabel).'</strong><a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$nextMonth->format('Y-m-d')).'" aria-label="Mes siguiente">›</a><a class="reservation-calendar__today" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.date('Y-m-d')).'">Hoy</a></nav></header><div class="reservation-calendar__grid">';
+	foreach ($weekdays as $weekday) print '<div class="reservation-calendar__weekday">'.$weekday.'</div>';
+	for ($blank=0; $blank<$offset; $blank++) print '<div class="reservation-calendar__blank" aria-hidden="true"></div>';
+	for ($dayNumber=1; $dayNumber<=$calendarDays; $dayNumber++) {
+		$dayKey = $calendarMonth->format('Y-m-').str_pad((string)$dayNumber, 2, '0', STR_PAD_LEFT);
+		$dayBookings = isset($bookingsByDay[$dayKey]) ? $bookingsByDay[$dayKey] : array();
+		$spaceNames = array();
+		foreach ($dayBookings as $dayBooking) $spaceNames[$dayBooking['space_name']] = $dayBooking['space_name'];
+		print '<a class="reservation-calendar__day'.($dayKey===$selectedKey?' is-selected':'').(count($spaceNames)?' has-bookings':'').'" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$dayKey).'"'.($dayKey===$selectedKey?' aria-current="date"':'').'><span>'.$dayNumber.'</span>';
+		if ($spaceNames) foreach ($spaceNames as $spaceName) print '<small>'.dol_escape_htmltag($spaceName).'</small>';
+		else print '<small>Disponible</small>';
+		print '</a>';
+	}
+	print '</div><div class="reservation-calendar__details"><h3>Espacios reservados el '.dol_print_date($calendarDate->getTimestamp(), 'day').'</h3>';
+	if (!empty($bookingsByDay[$selectedKey])) {
+		print '<div class="reservation-calendar__bookings">';
+		foreach ($bookingsByDay[$selectedKey] as $booking) print '<article><strong>'.dol_escape_htmltag($booking['space_name']).'</strong><span>'.dol_escape_htmltag($booking['customer']).'</span><small>'.($booking['resource_type'] === 'rancho' ? 'Todo el día' : dol_print_date($db->jdate($booking['check_in']), 'dayhour').' – '.dol_print_date($db->jdate($booking['check_out']), 'dayhour')).'</small><em>'.$langs->trans($labels[$booking['status']] ?? 'ReservationStatusPending').'</em></article>';
+		print '</div>';
+	} else print '<p class="reservation-calendar__empty">No hay espacios reservados para este día.</p>';
+	print '</div></section>';
 	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('Customer').'</th><th>'.$langs->trans('Resource').'</th><th>Pase</th><th>'.$langs->trans('CheckIn').'</th><th>'.$langs->trans('CheckOut').'</th><th>'.$langs->trans('Breakfast').'</th><th class="right">Descuento</th><th class="right">'.$langs->trans('Total').'</th><th>'.$langs->trans('Status').'</th><th></th></tr>';
 	$res=$db->query("SELECT b.*,s.nom FROM ".$db->prefix()."reservas_booking b INNER JOIN ".$db->prefix()."societe s ON s.rowid=b.fk_soc LEFT JOIN ".$db->prefix()."reservas_ranch r ON b.resource_type='rancho' AND r.rowid=b.fk_space AND r.entity=b.entity LEFT JOIN ".$db->prefix()."cabinas_cabin c ON b.resource_type='cabina' AND c.rowid=b.fk_space AND c.entity=b.entity WHERE b.entity=".(int)$conf->entity." ORDER BY ".$sortOptions[$sortBy].' '.$sortDirection);
 	if($res) while($r=$db->fetch_object($res)) {
 		if($r->resource_type==='cabina') {$q=$db->query("SELECT number FROM ".$db->prefix()."cabinas_cabin WHERE rowid=".(int)$r->fk_space); $x=$q?$db->fetch_object($q):false; $name=$x?$langs->trans('CabinNumber').' '.$x->number:'';}
 		elseif($r->resource_type==='rancho') {$q=$db->query("SELECT r.number,t.type FROM ".$db->prefix()."reservas_ranch r INNER JOIN ".$db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type WHERE r.rowid=".(int)$r->fk_space); $x=$q?$db->fetch_object($q):false; $name=$x?$langs->trans('Rancho').' '.$x->number.' ('.$langs->trans($x->type).')':'';}
 		else {$name=$langs->trans('Lounge');}
-		print '<tr class="oddeven"><td>'.dol_escape_htmltag($r->nom).'</td><td>'.$langs->trans($r->resource_type==='rancho'?'Rancho':($r->resource_type==='cabina'?'Cabin':'Lounge')).': '.dol_escape_htmltag($name).'</td><td>'.((int)$r->day_pass ? 'Pase del día' : 'Pase normal').'</td><td>'.dol_print_date($db->jdate($r->check_in),'dayhour').'</td><td>'.dol_print_date($db->jdate($r->check_out),'dayhour').'</td><td>'.yn($r->includes_breakfast).'</td><td class="right">'.reservasPrice($r->discount_amount).'</td><td class="right">'.reservasPrice($r->amount).'</td><td>'.$langs->trans($labels[$r->status]??'ReservationStatusPending').'</td><td class="right">';
-		if($user->hasRight('reservas','booking','write')) print '<a href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=edit&id='.(int)$r->rowid.'">'.$langs->trans('Edit').'</a> ';
+		print '<tr class="oddeven"><td>'.dol_escape_htmltag($r->nom).'</td><td>'.$langs->trans($r->resource_type==='rancho'?'Rancho':($r->resource_type==='cabina'?'Cabin':'Lounge')).': '.dol_escape_htmltag($name).'</td><td>'.($r->resource_type==='rancho'?'Día completo':((int)$r->day_pass ? 'Pase del día' : 'Pase normal')).'</td>'.($r->resource_type==='rancho'?'<td colspan="2">Día reservado: '.dol_print_date($db->jdate($r->check_in),'day').'</td>':'<td>'.dol_print_date($db->jdate($r->check_in),'dayhour').'</td><td>'.dol_print_date($db->jdate($r->check_out),'dayhour').'</td>').'<td>'.yn($r->includes_breakfast).'</td><td class="right">'.reservasPrice($r->discount_amount).'</td><td class="right">'.reservasPrice($r->amount).'</td><td>'.$langs->trans($labels[$r->status]??'ReservationStatusPending').'</td><td class="right">';
 		if($user->hasRight('reservas','booking','delete')) print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.(int)$r->rowid.'"><button class="button">'.$langs->trans('Delete').'</button></form>';
 		print '</td></tr>';
 	}
