@@ -12,7 +12,7 @@
 		var availabilityCheckOut = availabilityForm && availabilityForm.querySelector('input[name="check_out_date"]');
 		var availabilityCategory = availabilityForm && availabilityForm.querySelector('select[name="resource_category"]');
 		var passTypeSelect = bookingForm.querySelector('select[name="pass_type"]');
-		var passTypeHidden = passTypeSelect;
+		var passTypeHidden = passTypeSelect || bookingForm.querySelector('input[name="pass_type"]');
 		var stayDays = bookingForm.querySelector('input[name="stay_days"]');
 		var stayDaysRow = document.getElementById('reservation-nights-row');
 		var breakfast = bookingForm.querySelector('input[name="include_breakfast"]');
@@ -29,6 +29,7 @@
 		var breakfastEstimateRow = document.getElementById('reservation-estimate-breakfast-row');
 		var discountEstimateRow = document.getElementById('reservation-estimate-discount-row');
 		var availabilityTimer;
+		var isRancho = card.getAttribute('data-is-ranch') === '1';
 
 		function dateParts(value) {
 			var match = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/);
@@ -122,7 +123,7 @@
 			if (!isCabin) breakfast.checked = false;
 			breakfastOptionRow.style.display = isCabin ? '' : 'none';
 			// Keep the breakfast status visible in the estimate for every reservation.
-			if (breakfastEstimateRow) breakfastEstimateRow.style.display = '';
+			if (breakfastEstimateRow) breakfastEstimateRow.style.display = isRancho ? 'none' : '';
 			breakfastOutput.textContent = formatAmount(breakfast.checked ? breakfastRate * billableNights : 0);
 
 			var accommodationAmount = isCabin ? rate * billableNights : (option && option.value ? rate : 0);
@@ -130,7 +131,7 @@
 			rateOutput.textContent = option && option.value
 				? formatAmount(rate) + (isCabin ? ' / ' + (card.getAttribute('data-nightly-label') || 'noche') : '')
 				: '—';
-			nightsOutput.textContent = discount.passType === 'day' ? '0' : String(nights || (parseInt(stayDays.value, 10) || 0));
+			nightsOutput.textContent = isRancho ? '1' : (discount.passType === 'day' ? '0' : String(nights || (parseInt(stayDays.value, 10) || 0)));
 			cabinOutput.textContent = formatAmount(accommodationAmount);
 			breakfastOutput.textContent = formatAmount(breakfastAmount);
 			breakfastIncludedOutput.textContent = breakfast.checked ? 'Sí' : 'No';
