@@ -67,6 +67,7 @@ Resource = Espacio reservado
 ReservationSelectSpace = Selecciona un espacio.
 ReservationSpaceUnavailable = El espacio ya está reservado para esas fechas.
 ReservationNotFound = No se encontró la reserva.
+ReservationHours = Horarios
 pequeno = Pequeño
 mediano = Mediano
 grande = Grande

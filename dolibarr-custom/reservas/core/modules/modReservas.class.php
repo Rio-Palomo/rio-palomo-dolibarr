@@ -80,7 +80,7 @@ class modReservas extends DolibarrModules
 		$this->editor_squarred_logo = '';					// Must be image filename into the module/img directory followed with @modulename. Example: 'myimage.png@reservas'
 
 		// Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated', 'experimental_deprecated' or a version string like 'x.y.z'
-		$this->version = '1.0';
+		$this->version = '1.1';
 		// Url to the file with your last numberversion of this module
 		//$this->url_last_version = 'http://www.example.com/versionmodule.txt';
 
@@ -360,6 +360,7 @@ class modReservas extends DolibarrModules
 		$this->menu[$r++] = array('fk_menu' => 'fk_mainmenu=reservas', 'type' => 'left', 'titre' => 'Cabins', 'mainmenu' => 'reservas', 'leftmenu' => 'reservas_cabins', 'url' => '/reservas/cabins_list.php', 'langs' => 'reservas@reservas', 'position' => 1003, 'enabled' => "isModEnabled('reservas')", 'perms' => '$user->hasRight("reservas", "booking", "read")', 'target' => '', 'user' => 0);
 		$this->menu[$r++] = array('fk_menu' => 'fk_mainmenu=reservas', 'type' => 'left', 'titre' => 'CabinTypes', 'mainmenu' => 'reservas', 'leftmenu' => 'reservas_cabin_types', 'url' => '/reservas/cabin_types_list.php', 'langs' => 'reservas@reservas', 'position' => 1004, 'enabled' => "isModEnabled('reservas')", 'perms' => '$user->hasRight("reservas", "booking", "read")', 'target' => '', 'user' => 0);
 		$this->menu[$r++] = array('fk_menu' => 'fk_mainmenu=reservas', 'type' => 'left', 'titre' => 'RanchTypes', 'mainmenu' => 'reservas', 'leftmenu' => 'reservas_ranch_types', 'url' => '/reservas/ranch_types_list.php', 'langs' => 'reservas@reservas', 'position' => 1005, 'enabled' => "isModEnabled('reservas')", 'perms' => '$user->hasRight("reservas", "booking", "read")', 'target' => '', 'user' => 0);
+		$this->menu[$r++] = array('fk_menu' => 'fk_mainmenu=reservas', 'type' => 'left', 'titre' => 'ReservationHours', 'mainmenu' => 'reservas', 'leftmenu' => 'reservas_schedule', 'url' => '/reservas/admin/schedule.php', 'langs' => 'reservas@reservas', 'position' => 1006, 'enabled' => "isModEnabled('reservas')", 'perms' => '$user->admin', 'target' => '', 'user' => 0);
 
 		/* BEGIN MODULEBUILDER LEFTMENU MYOBJECT */
 		/*
@@ -509,6 +510,13 @@ class modReservas extends DolibarrModules
 
 		// Import existing cabin rentals into the unified reservations table once.
 		$bookingTable = $this->db->prefix().'reservas_booking';
+		foreach (array('day_pass' => "tinyint NOT NULL DEFAULT 0", 'discount_amount' => "decimal(10,2) NOT NULL DEFAULT 0") as $columnName => $columnType) {
+			$bookingColumn = $this->db->query("SHOW COLUMNS FROM ".$bookingTable." LIKE '".$columnName."'");
+			if ($bookingColumn && !$this->db->num_rows($bookingColumn) && !$this->db->query("ALTER TABLE ".$bookingTable." ADD ".$columnName." ".$columnType)) {
+				$this->error = $this->db->lasterror();
+				return -1;
+			}
+		}
 		$columns = $this->db->query("SHOW COLUMNS FROM ".$bookingTable." LIKE 'legacy_id'");
 		if ($columns && !$this->db->num_rows($columns) && !$this->db->query("ALTER TABLE ".$bookingTable." ADD legacy_id integer DEFAULT NULL")) {
 			$this->error = $this->db->lasterror();

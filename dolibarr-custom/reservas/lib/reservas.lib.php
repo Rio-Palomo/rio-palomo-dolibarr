@@ -45,6 +45,11 @@ function reservasAdminPrepareHead()
 	$head[$h][2] = 'settings';
 	$h++;
 
+	$head[$h][0] = dolBuildUrl(dol_buildpath("/reservas/admin/schedule.php", 1));
+	$head[$h][1] = $langs->trans("ReservationHours");
+	$head[$h][2] = 'schedule';
+	$h++;
+
 	/*
 	$head[$h][0] = dolBuildUrl(dol_buildpath("/reservas/admin/myobject_extrafields.php", 1));
 	$head[$h][1] = $langs->trans("ExtraFields");

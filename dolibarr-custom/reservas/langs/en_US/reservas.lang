@@ -122,6 +122,7 @@ Resource = Reserved space
 ReservationSelectSpace = Select a space.
 ReservationSpaceUnavailable = This space is already reserved for those dates.
 ReservationNotFound = Reservation not found.
+ReservationHours = Reservation hours
 pequeno = Small
 mediano = Medium
 grande = Large
