@@ -5,13 +5,16 @@
 		var bookingForm = document.getElementById('reservation-booking-form');
 		if (!bookingForm) return;
 		var resource = bookingForm.querySelector('select[name="resource_choice"]');
-		var checkIn = bookingForm.querySelector('input[name="check_in"]');
-		var checkOut = bookingForm.querySelector('input[name="check_out"]');
+		var checkIn = bookingForm.querySelector('input[name="check_in_date"]');
+		var checkOut = bookingForm.querySelector('input[name="check_out_date"]');
 		var availabilityForm = document.querySelector('.reservation-availability__search');
-		var availabilityCheckIn = availabilityForm && availabilityForm.querySelector('input[name="check_in"]');
-		var availabilityCheckOut = availabilityForm && availabilityForm.querySelector('input[name="check_out"]');
+		var availabilityCheckIn = availabilityForm && availabilityForm.querySelector('input[name="check_in_date"]');
+		var availabilityCheckOut = availabilityForm && availabilityForm.querySelector('input[name="check_out_date"]');
 		var availabilityCategory = availabilityForm && availabilityForm.querySelector('select[name="resource_category"]');
+		var passTypeSelect = bookingForm.querySelector('select[name="pass_type"]');
+		var passTypeHidden = passTypeSelect;
 		var stayDays = bookingForm.querySelector('input[name="stay_days"]');
+		var stayDaysRow = document.getElementById('reservation-nights-row');
 		var breakfast = bookingForm.querySelector('input[name="include_breakfast"]');
 		var card = document.getElementById('reservation-estimate');
 		if (!resource || !checkIn || !checkOut || !stayDays || !breakfast || !card) return;
@@ -20,14 +23,16 @@
 		var nightsOutput = document.getElementById('estimate-nights');
 		var cabinOutput = document.getElementById('estimate-cabin-amount');
 		var breakfastOutput = document.getElementById('estimate-breakfast-amount');
+		var breakfastIncludedOutput = document.getElementById('estimate-breakfast-included');
 		var totalOutput = document.getElementById('estimate-total');
 		var breakfastOptionRow = document.getElementById('reservation-breakfast-option');
 		var breakfastEstimateRow = document.getElementById('reservation-estimate-breakfast-row');
+		var discountEstimateRow = document.getElementById('reservation-estimate-discount-row');
 		var availabilityTimer;
 
 		function dateParts(value) {
-			var match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
-			return match ? match.slice(1).map(Number) : null;
+			var match = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/);
+			return match ? [Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4] || 0), Number(match[5] || 0)] : null;
 		}
 
 		function countNights(startValue, endValue) {
@@ -56,13 +61,16 @@
 		function updateCheckoutFromDuration() {
 			var start = dateParts(checkIn.value);
 			var nights = parseInt(stayDays.value, 10);
-			if (!start || !Number.isFinite(nights) || nights < 1) return;
+			if (!start || !Number.isFinite(nights)) return;
+			var isDayPass = passTypeHidden && passTypeHidden.value === 'day';
+			if (isDayPass) nights = 0;
+			else if (nights < 1) nights = 1;
 			var checkoutDate = new Date(Date.UTC(start[0], start[1] - 1, start[2] + nights));
 			var year = checkoutDate.getUTCFullYear();
 			var month = String(checkoutDate.getUTCMonth() + 1).padStart(2, '0');
 			var day = String(checkoutDate.getUTCDate()).padStart(2, '0');
-			stayDays.value = String(nights);
-			checkOut.value = year + '-' + month + '-' + day + 'T' + String(start[3]).padStart(2, '0') + ':' + String(start[4]).padStart(2, '0');
+			stayDays.value = String(isDayPass ? 1 : nights);
+			checkOut.value = year + '-' + month + '-' + day;
 			if (availabilityCheckIn && availabilityCheckOut) {
 				availabilityCheckIn.value = checkIn.value;
 				availabilityCheckOut.value = checkOut.value;
@@ -70,6 +78,18 @@
 		}
 
 		function updateDurationFromCheckout() {
+			if (!passTypeHidden.value) {
+				var selectedRangeNights = countNights(checkIn.value, checkOut.value);
+				stayDays.value = String(Math.max(1, selectedRangeNights));
+				if (availabilityCheckIn && availabilityCheckOut) { availabilityCheckIn.value = checkIn.value; availabilityCheckOut.value = checkOut.value; }
+				return;
+			}
+			if (passTypeHidden && passTypeHidden.value === 'day') {
+				checkOut.value = checkIn.value;
+				stayDays.value = '1';
+				if (availabilityCheckIn && availabilityCheckOut) { availabilityCheckIn.value = checkIn.value; availabilityCheckOut.value = checkOut.value; }
+				return;
+			}
 			var nights = countNights(checkIn.value, checkOut.value);
 			if (nights > 0) stayDays.value = String(nights);
 			else {
@@ -92,30 +112,46 @@
 			var period = option ? option.getAttribute('data-rate-period') : '';
 			var isCabin = period === 'night' || !!(option && option.value.indexOf('cabina:') === 0);
 			var breakfastRate = isCabin ? Number(option.getAttribute('data-breakfast-nightly')) || 0 : 0;
+			var discount = window.reservationDiscount || { minNights: 3, percent: 0, passType: 'overnight' };
+			discount.passType = passTypeHidden.value;
+			var billableNights = discount.passType === 'day' ? 1 : nights;
+			var discountBase = isCabin ? rate * nights : (option && option.value ? rate : 0);
+			var discountAmount = discount.passType === 'overnight' && nights >= Number(discount.minNights) ? discountBase * Number(discount.percent) / 100 : 0;
 
 			breakfast.disabled = !isCabin;
 			if (!isCabin) breakfast.checked = false;
 			breakfastOptionRow.style.display = isCabin ? '' : 'none';
-			breakfastEstimateRow.style.display = isCabin ? '' : 'none';
-			breakfastOutput.textContent = formatAmount(breakfast.checked ? breakfastRate * nights : 0);
+			// Keep the breakfast status visible in the estimate for every reservation.
+			if (breakfastEstimateRow) breakfastEstimateRow.style.display = '';
+			breakfastOutput.textContent = formatAmount(breakfast.checked ? breakfastRate * billableNights : 0);
 
-			var accommodationAmount = isCabin ? rate * nights : (option && option.value ? rate : 0);
-			var breakfastAmount = isCabin && breakfast.checked ? breakfastRate * nights : 0;
+			var accommodationAmount = isCabin ? rate * billableNights : (option && option.value ? rate : 0);
+			var breakfastAmount = isCabin && breakfast.checked ? breakfastRate * billableNights : 0;
 			rateOutput.textContent = option && option.value
 				? formatAmount(rate) + (isCabin ? ' / ' + (card.getAttribute('data-nightly-label') || 'noche') : '')
 				: '—';
-			nightsOutput.textContent = String(nights || (parseInt(stayDays.value, 10) || 0));
+			nightsOutput.textContent = discount.passType === 'day' ? '0' : String(nights || (parseInt(stayDays.value, 10) || 0));
 			cabinOutput.textContent = formatAmount(accommodationAmount);
 			breakfastOutput.textContent = formatAmount(breakfastAmount);
-			totalOutput.textContent = formatAmount(accommodationAmount + breakfastAmount);
+			breakfastIncludedOutput.textContent = breakfast.checked ? 'Sí' : 'No';
+			discountEstimateRow.style.display = discountAmount > 0 ? '' : 'none';
+			document.getElementById('estimate-discount-amount').textContent = '−' + formatAmount(discountAmount);
+			totalOutput.textContent = formatAmount(accommodationAmount - discountAmount + breakfastAmount);
+		}
+
+		function updatePassFields() {
+			var isDayPass = passTypeHidden.value === 'day';
+			if (stayDaysRow) stayDaysRow.style.display = isDayPass ? 'none' : '';
 		}
 
 		function refreshCabinAvailability() {
 			if (!availabilityForm || !availabilityCheckIn || !availabilityCheckOut || !availabilityCategory || availabilityCategory.value !== 'cabina') return;
 			var nights = countNights(availabilityCheckIn.value, availabilityCheckOut.value);
-			if (nights < 1) return;
-			var start = availabilityCheckIn.value.replace('T', ' ') + ':00';
-			var end = availabilityCheckOut.value.replace('T', ' ') + ':00';
+			var isDayPass = passTypeHidden && passTypeHidden.value === 'day';
+			if (nights < 1 && !isDayPass) return;
+			var schedule = window.reservationSchedule || { checkIn: '14:00', checkOut: '11:00' };
+			var start = availabilityCheckIn.value + ' ' + (isDayPass ? schedule.dayCheckIn : schedule.overnightCheckIn) + ':00';
+			var end = availabilityCheckOut.value + ' ' + (isDayPass ? schedule.dayCheckOut : schedule.overnightCheckOut) + ':00';
 			var periodsByCabin = window.reservationCabinPeriods || {};
 			var unavailableByValue = {};
 			Array.prototype.forEach.call(resource.querySelectorAll('optgroup[data-resource-category="cabina"] option'), function (option) {
@@ -242,15 +278,39 @@
 				scheduleAvailabilityRefresh();
 			});
 			availabilityCategory.addEventListener('change', scheduleAvailabilityRefresh);
+			if (passTypeSelect) passTypeSelect.addEventListener('change', function () {
+				var isDay = passTypeSelect.value === 'day';
+				passTypeHidden.value = passTypeSelect.value;
+				if (window.reservationDiscount) window.reservationDiscount.passType = passTypeSelect.value;
+				if (window.reservationSchedule) window.reservationSchedule.passType = passTypeSelect.value;
+				if (!passTypeHidden.value) { updateEstimate(); return; }
+				var checkinLabel = document.getElementById('reservation-checkin-time');
+				var checkoutLabel = document.getElementById('reservation-checkout-time');
+				if (checkinLabel) checkinLabel.textContent = checkinLabel.getAttribute(isDay ? 'data-day' : 'data-overnight');
+				if (checkoutLabel) checkoutLabel.textContent = checkoutLabel.getAttribute(isDay ? 'data-day' : 'data-overnight');
+				updatePassFields();
+				if (isDay) { checkOut.value = checkIn.value; updateDurationFromCheckout(); }
+				else if (countNights(checkIn.value, checkOut.value) < 1) { stayDays.value = '1'; updateCheckoutFromDuration(); }
+				updateEstimate();
+				scheduleAvailabilityRefresh();
+			});
 		}
 
 		var initialNights = countNights(checkIn.value, checkOut.value);
-		if (initialNights > 0) stayDays.value = String(initialNights);
+		if (!passTypeHidden.value) {
+			stayDays.value = String(Math.max(1, initialNights));
+		} else if (passTypeHidden.value === 'day') {
+			checkOut.value = checkIn.value;
+			stayDays.value = '1';
+		} else if (initialNights > 0) stayDays.value = String(initialNights);
+		else { stayDays.value = '1'; updateCheckoutFromDuration(); }
 		if (availabilityCheckIn && availabilityCheckOut) {
 			availabilityCheckIn.value = checkIn.value;
 			availabilityCheckOut.value = checkOut.value;
 		}
+		updatePassFields();
 		updateEstimate();
+		scheduleAvailabilityRefresh();
 	}
 
 	if (document.readyState === 'loading') {

@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS llx_reservas_booking (
   check_in datetime NOT NULL,
   check_out datetime NOT NULL,
   amount decimal(10,2) NOT NULL DEFAULT 0,
+  day_pass tinyint NOT NULL DEFAULT 0,
+  discount_amount decimal(10,2) NOT NULL DEFAULT 0,
   includes_breakfast tinyint NOT NULL DEFAULT 0,
   breakfast_amount decimal(10,2) NOT NULL DEFAULT 0,
   status varchar(20) NOT NULL DEFAULT 'pending',
