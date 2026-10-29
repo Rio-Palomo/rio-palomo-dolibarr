@@ -47,7 +47,7 @@ $calendarMonthEnd = clone $calendarMonth;
 $calendarMonthEnd->modify('last day of this month');
 
 /* Actions */
-if (in_array($action, array('add', 'update', 'delete'), true)) {
+if (in_array($action, array('add', 'update', 'delete', 'update_status'), true)) {
 	if (empty($_SESSION['newtoken']) || GETPOST('token', 'alphanohtml') !== $_SESSION['newtoken']) accessforbidden();
 	if ($action === 'delete') {
 		if (!$user->hasRight('reservas', 'booking', 'delete')) accessforbidden();
@@ -55,6 +55,24 @@ if (in_array($action, array('add', 'update', 'delete'), true)) {
 		$old = $q ? $db->fetch_object($q) : false;
 		if ($db->query("DELETE FROM ".$db->prefix()."reservas_booking WHERE rowid=".(int) $id." AND entity=".(int) $conf->entity) && (!$old || !$old->legacy_id || $db->query("DELETE FROM ".$db->prefix()."cabinas_rental WHERE rowid=".(int)$old->legacy_id." AND entity=".(int)$conf->entity))) { header('Location: '.$_SERVER['PHP_SELF']); exit; }
 		setEventMessages($db->lasterror(), null, 'errors');
+	} elseif ($action === 'update_status') {
+		if (!$user->hasRight('reservas', 'booking', 'write')) accessforbidden();
+		$newStatus = GETPOST('new_status', 'aZ09');
+		if ($id <= 0 || !in_array($newStatus, $statuses, true)) {
+			setEventMessages($langs->trans('ReservationInvalidStatus'), null, 'errors');
+		} else {
+			$bookingQuery = $db->query("SELECT legacy_id FROM ".$db->prefix()."reservas_booking WHERE rowid=".(int)$id." AND entity=".(int)$conf->entity);
+			$booking = $bookingQuery ? $db->fetch_object($bookingQuery) : false;
+			if (!$booking) {
+				setEventMessages($langs->trans('ReservationNotFound'), null, 'errors');
+			} else {
+				$statusSql = $db->escape($newStatus);
+				$updated = $db->query("UPDATE ".$db->prefix()."reservas_booking SET status='".$statusSql."' WHERE rowid=".(int)$id." AND entity=".(int)$conf->entity);
+				if ($updated && $booking->legacy_id) $updated = $db->query("UPDATE ".$db->prefix()."cabinas_rental SET status='".$statusSql."' WHERE rowid=".(int)$booking->legacy_id." AND entity=".(int)$conf->entity);
+				if ($updated) { header('Location: '.$_SERVER['PHP_SELF']); exit; }
+				setEventMessages($db->lasterror(), null, 'errors');
+			}
+		}
 	} else {
 		if (!$user->hasRight('reservas', 'booking', 'write')) accessforbidden();
 	if ($action === 'update' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -332,14 +350,31 @@ foreach($statuses as $s) print '<option value="'.$s.'"'.($f['status']===$s?' sel
 		print '</div>';
 	} else print '<p class="reservation-calendar__empty">No hay espacios reservados para este día.</p>';
 	print '</div></section>';
-	print '<table class="noborder centpercent"><tr class="liste_titre"><th>'.$langs->trans('Customer').'</th><th>'.$langs->trans('Resource').'</th><th>Pase</th><th>'.$langs->trans('CheckIn').'</th><th>'.$langs->trans('CheckOut').'</th><th>'.$langs->trans('Breakfast').'</th><th class="right">Descuento</th><th class="right">'.$langs->trans('Total').'</th><th>'.$langs->trans('Status').'</th><th></th></tr>';
+	print '<table class="noborder centpercent"><tr class="liste_titre"><th>ID</th><th>'.$langs->trans('Customer').'</th><th>'.$langs->trans('Resource').'</th><th>Pase</th><th>'.$langs->trans('CheckIn').'</th><th>'.$langs->trans('CheckOut').'</th><th>'.$langs->trans('Breakfast').'</th><th class="right">Descuento</th><th class="right">'.$langs->trans('Total').'</th><th>'.$langs->trans('Status').'</th><th></th></tr>';
 	$res=$db->query("SELECT b.*,s.nom FROM ".$db->prefix()."reservas_booking b INNER JOIN ".$db->prefix()."societe s ON s.rowid=b.fk_soc LEFT JOIN ".$db->prefix()."reservas_ranch r ON b.resource_type='rancho' AND r.rowid=b.fk_space AND r.entity=b.entity LEFT JOIN ".$db->prefix()."cabinas_cabin c ON b.resource_type='cabina' AND c.rowid=b.fk_space AND c.entity=b.entity WHERE b.entity=".(int)$conf->entity." ORDER BY ".$sortOptions[$sortBy].' '.$sortDirection);
 	if($res) while($r=$db->fetch_object($res)) {
-		if($r->resource_type==='cabina') {$q=$db->query("SELECT number FROM ".$db->prefix()."cabinas_cabin WHERE rowid=".(int)$r->fk_space); $x=$q?$db->fetch_object($q):false; $name=$x?$langs->trans('CabinNumber').' '.$x->number:'';}
-		elseif($r->resource_type==='rancho') {$q=$db->query("SELECT r.number,t.type FROM ".$db->prefix()."reservas_ranch r INNER JOIN ".$db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type WHERE r.rowid=".(int)$r->fk_space); $x=$q?$db->fetch_object($q):false; $name=$x?$langs->trans('Rancho').' '.$x->number.' ('.$langs->trans($x->type).')':'';}
+		if($r->resource_type==='cabina') {$q=$db->query("SELECT c.number,t.type FROM ".$db->prefix()."cabinas_cabin c INNER JOIN ".$db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.rowid=".(int)$r->fk_space." AND c.entity=".(int)$conf->entity); $x=$q?$db->fetch_object($q):false; $name=$x?$x->number.' ('.$langs->trans($x->type).')':'';}
+		elseif($r->resource_type==='rancho') {$q=$db->query("SELECT r.number,t.type FROM ".$db->prefix()."reservas_ranch r INNER JOIN ".$db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.rowid=".(int)$r->fk_space." AND r.entity=".(int)$conf->entity); $x=$q?$db->fetch_object($q):false; $name=$x?$x->number.' ('.$langs->trans($x->type).')':'';}
 		else {$name=$langs->trans('Lounge');}
-		print '<tr class="oddeven"><td>'.dol_escape_htmltag($r->nom).'</td><td>'.$langs->trans($r->resource_type==='rancho'?'Rancho':($r->resource_type==='cabina'?'Cabin':'Lounge')).': '.dol_escape_htmltag($name).'</td><td>'.($r->resource_type==='rancho'?'Día completo':((int)$r->day_pass ? 'Pase del día' : 'Pase normal')).'</td>'.($r->resource_type==='rancho'?'<td colspan="2">Día reservado: '.dol_print_date($db->jdate($r->check_in),'day').'</td>':'<td>'.dol_print_date($db->jdate($r->check_in),'dayhour').'</td><td>'.dol_print_date($db->jdate($r->check_out),'dayhour').'</td>').'<td>'.yn($r->includes_breakfast).'</td><td class="right">'.reservasPrice($r->discount_amount).'</td><td class="right">'.reservasPrice($r->amount).'</td><td>'.$langs->trans($labels[$r->status]??'ReservationStatusPending').'</td><td class="right">';
-		if($user->hasRight('reservas','booking','delete')) print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.(int)$r->rowid.'"><button class="button">'.$langs->trans('Delete').'</button></form>';
+
+		print '<tr class="oddeven"><td>'.(int)$r->rowid.
+		'</td><td>'.dol_escape_htmltag($r->nom).
+		'</td><td>'.$langs->trans($r->resource_type==='rancho'?'Rancho':($r->resource_type==='cabina'?'Cabin':'Lounge')).': '.dol_escape_htmltag($name).
+		'</td><td>'.($r->resource_type==='rancho'?'Día completo':((int)$r->day_pass ? 'Pase del día' : 'Pase normal')).
+		'</td>'.($r->resource_type==='rancho'?'<td colspan="2">'.dol_print_date($db->jdate($r->check_in),'day').
+		'</td>':'<td>'.dol_print_date($db->jdate($r->check_in),'dayhour').
+		'</td><td>'.dol_print_date($db->jdate($r->check_out),'dayhour').
+		'</td>').'<td>'.($r->resource_type === 'cabina' ? yn($r->includes_breakfast) : '-').'</td><td class="right">'.reservasPrice($r->discount_amount).
+		'</td><td class="right">'.reservasPrice($r->amount).
+		'</td>';
+		if ($user->hasRight('reservas', 'booking', 'write')) {
+			print '<td><form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="update_status"><input type="hidden" name="id" value="'.(int)$r->rowid.'"><select name="new_status" aria-label="Estado de la reserva '.(int)$r->rowid.'" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">';
+			foreach ($statuses as $statusOption) print '<option value="'.$statusOption.'"'.($r->status === $statusOption ? ' selected' : '').'>'.$langs->trans($labels[$statusOption]).'</option>';
+			print '</select></form></td>';
+		} else print '<td>'.$langs->trans($labels[$r->status] ?? 'ReservationStatusPending').'</td>';
+		print '<td class="right">';
+		if($user->hasRight('reservas','booking','delete'))
+			print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.(int)$r->rowid.'"><button class="button">'.$langs->trans('Delete').'</button></form>';
 		print '</td></tr>';
 	}
 	print '</table>';
