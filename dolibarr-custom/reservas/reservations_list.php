@@ -38,6 +38,7 @@ $availabilityEnd = $availabilityEndDay ? clone $availabilityEndDay : false;
 if ($availabilityEnd) $availabilityEnd->modify('+1 day');
 $sortBy = GETPOST('sort_by', 'aZ09');
 $sortDirection = strtoupper(GETPOST('sort_direction', 'aZ09'));
+$reservationSearch = trim(GETPOST('reservation_search', 'alphanohtml'));
 $calendarDateInput = GETPOST('calendar_date', 'alphanohtml');
 $calendarDate = DateTime::createFromFormat('!Y-m-d', $calendarDateInput);
 if (!$calendarDate || $calendarDate->format('Y-m-d') !== $calendarDateInput) $calendarDate = new DateTime('today');
@@ -292,13 +293,12 @@ foreach($statuses as $s) print '<option value="'.$s.'"'.($f['status']===$s?' sel
 	}
 } else {
 	if ($user->hasRight('reservas','booking','write')) print '<div class="tabsAction"><a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create">'.$langs->trans('NewReservation').'</a></div>';
-	$sortOptions = array('type'=>'b.resource_type', 'price'=>'b.amount', 'number'=>'COALESCE(r.number,c.number,0)');
+	$sortOptions = array('type'=>'b.resource_type', 'price'=>'b.amount', 'number'=>'COALESCE(r.number,c.number,0)', 'id'=>'b.rowid');
 	if (!isset($sortOptions[$sortBy])) $sortBy = 'type';
 	if (!in_array($sortDirection, array('ASC', 'DESC'), true)) $sortDirection = 'ASC';
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-estimate.css', 1).'">';
 	$ascendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=ASC';
 	$descendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=DESC';
-	print '<form method="GET" class="reservation-sortbar" id="reservation-sort"><label class="reservation-sortbar__label" for="reservation-sort-select">Ordenar por</label><select class="flat reservation-sortbar__select" id="reservation-sort-select" name="sort_by" onchange="this.form.submit()"><option value="type"'.($sortBy==='type'?' selected':'').'>Tipo</option><option value="price"'.($sortBy==='price'?' selected':'').'>'.$langs->trans('Total').'</option><option value="number"'.($sortBy==='number'?' selected':'').'>Numero</option></select><input type="hidden" name="sort_direction" value="'.$sortDirection.'"><span class="reservation-sortbar__arrows"><a class="reservation-sortbar__direction'.($sortDirection==='ASC'?' is-active':'').'" href="'.dol_escape_htmltag($ascendingUrl).'" title="Ascendente" aria-label="Orden ascendente">↑</a><a class="reservation-sortbar__direction'.($sortDirection==='DESC'?' is-active':'').'" href="'.dol_escape_htmltag($descendingUrl).'" title="Descendente" aria-label="Orden descendente">↓</a></span><a class="reservation-sortbar__reset" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">Limpiar orden</a></form>';
 	$calendarBookings = array();
 	$monthStartSql = $db->escape($calendarMonth->format('Y-m-d 00:00:00'));
 	$monthEndExclusive = clone $calendarMonthEnd;
@@ -306,7 +306,7 @@ foreach($statuses as $s) print '<option value="'.$s.'"'.($f['status']===$s?' sel
 	$monthEndSql = $db->escape($monthEndExclusive->format('Y-m-d 00:00:00'));
 	$calendarSql = "SELECT b.rowid,b.resource_type,b.fk_space,b.check_in,b.check_out,b.day_pass,b.status,s.nom AS customer,CASE WHEN b.resource_type='cabina' THEN CONCAT('Cabina ',c.number) WHEN b.resource_type='rancho' THEN CONCAT('Rancho ',r.number) ELSE CONCAT('Salón ',l.rowid) END AS space_name FROM ".$db->prefix()."reservas_booking b INNER JOIN ".$db->prefix()."societe s ON s.rowid=b.fk_soc LEFT JOIN ".$db->prefix()."cabinas_cabin c ON b.resource_type='cabina' AND c.rowid=b.fk_space AND c.entity=b.entity LEFT JOIN ".$db->prefix()."reservas_ranch r ON b.resource_type='rancho' AND r.rowid=b.fk_space AND r.entity=b.entity LEFT JOIN ".$db->prefix()."reservas_lounge l ON b.resource_type='salon' AND l.rowid=b.fk_space AND l.entity=b.entity WHERE b.entity=".(int)$conf->entity." AND b.status NOT IN ('cancelled','no_show') AND b.check_in<'".$monthEndSql."' AND b.check_out>='".$monthStartSql."'";
 	$calendarResult = $db->query($calendarSql);
-	if ($calendarResult) while ($booking = $db->fetch_object($calendarResult)) $calendarBookings[] = array('resource_type'=>$booking->resource_type,'space_name'=>$booking->space_name,'customer'=>$booking->customer,'check_in'=>$booking->check_in,'check_out'=>$booking->check_out,'day_pass'=>(int)$booking->day_pass,'status'=>$booking->status);
+	if ($calendarResult) while ($booking = $db->fetch_object($calendarResult)) $calendarBookings[] = array('id'=>(int)$booking->rowid,'resource_type'=>$booking->resource_type,'space_name'=>$booking->space_name,'customer'=>$booking->customer,'check_in'=>$booking->check_in,'check_out'=>$booking->check_out,'day_pass'=>(int)$booking->day_pass,'status'=>$booking->status);
 	$legacyCalendarSql = "SELECT s.nom AS customer,c.number,r.check_in,r.check_out,r.status FROM ".$db->prefix()."cabinas_rental r INNER JOIN ".$db->prefix()."societe s ON s.rowid=r.fk_soc INNER JOIN ".$db->prefix()."cabinas_cabin c ON c.rowid=r.fk_cabin AND c.entity=r.entity LEFT JOIN ".$db->prefix()."reservas_booking b ON b.legacy_id=r.rowid AND b.entity=r.entity WHERE b.rowid IS NULL AND r.entity=".(int)$conf->entity." AND r.status NOT IN ('cancelled','completed','no_show') AND r.check_in<'".$monthEndSql."' AND r.check_out>='".$monthStartSql."'";
 	$legacyCalendarResult = $db->query($legacyCalendarSql);
 	if ($legacyCalendarResult) while ($booking = $db->fetch_object($legacyCalendarResult)) $calendarBookings[] = array('resource_type'=>'cabina','space_name'=>'Cabina '.$booking->number,'customer'=>$booking->customer,'check_in'=>$booking->check_in,'check_out'=>$booking->check_out,'day_pass'=>0,'status'=>$booking->status);
@@ -337,7 +337,7 @@ foreach($statuses as $s) print '<option value="'.$s.'"'.($f['status']===$s?' sel
 		$dayKey = $calendarMonth->format('Y-m-').str_pad((string)$dayNumber, 2, '0', STR_PAD_LEFT);
 		$dayBookings = isset($bookingsByDay[$dayKey]) ? $bookingsByDay[$dayKey] : array();
 		$spaceNames = array();
-		foreach ($dayBookings as $dayBooking) $spaceNames[$dayBooking['space_name']] = $dayBooking['space_name'];
+		foreach ($dayBookings as $dayBooking) $spaceNames[$dayBooking['id']] = $dayBooking['space_name'].' · #'.$dayBooking['id'];
 		print '<a class="reservation-calendar__day'.($dayKey===$selectedKey?' is-selected':'').(count($spaceNames)?' has-bookings':'').'" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$dayKey).'"'.($dayKey===$selectedKey?' aria-current="date"':'').'><span>'.$dayNumber.'</span>';
 		if ($spaceNames) foreach ($spaceNames as $spaceName) print '<small>'.dol_escape_htmltag($spaceName).'</small>';
 		else print '<small>Disponible</small>';
@@ -346,12 +346,18 @@ foreach($statuses as $s) print '<option value="'.$s.'"'.($f['status']===$s?' sel
 	print '</div><div class="reservation-calendar__details"><h3>Espacios reservados el '.dol_print_date($calendarDate->getTimestamp(), 'day').'</h3>';
 	if (!empty($bookingsByDay[$selectedKey])) {
 		print '<div class="reservation-calendar__bookings">';
-		foreach ($bookingsByDay[$selectedKey] as $booking) print '<article><strong>'.dol_escape_htmltag($booking['space_name']).'</strong><span>'.dol_escape_htmltag($booking['customer']).'</span><small>'.($booking['resource_type'] === 'rancho' ? 'Todo el día' : dol_print_date($db->jdate($booking['check_in']), 'dayhour').' – '.dol_print_date($db->jdate($booking['check_out']), 'dayhour')).'</small><em>'.$langs->trans($labels[$booking['status']] ?? 'ReservationStatusPending').'</em></article>';
+		foreach ($bookingsByDay[$selectedKey] as $booking) print '<article><strong>'.dol_escape_htmltag($booking['space_name']).' · #'.(int)$booking['id'].'</strong><span>'.dol_escape_htmltag($booking['customer']).'</span><small>'.($booking['resource_type'] === 'rancho' ? 'Todo el día' : dol_print_date($db->jdate($booking['check_in']), 'dayhour').' – '.dol_print_date($db->jdate($booking['check_out']), 'dayhour')).'</small><em>'.$langs->trans($labels[$booking['status']] ?? 'ReservationStatusPending').'</em></article>';
 		print '</div>';
 	} else print '<p class="reservation-calendar__empty">No hay espacios reservados para este día.</p>';
 	print '</div></section>';
+	print '<form method="GET" class="reservation-sortbar" id="reservation-sort"><label class="reservation-sortbar__label" for="reservation-search">Buscar</label><input type="search" id="reservation-search" name="reservation_search" value="'.dol_escape_htmltag($reservationSearch).'" placeholder="ID, cliente, espacio o estado"><button class="button" type="submit">Buscar</button><label class="reservation-sortbar__label" for="reservation-sort-select">Ordenar por</label><select class="flat reservation-sortbar__select" id="reservation-sort-select" name="sort_by" onchange="this.form.submit()"><option value="type"'.($sortBy==='type'?' selected':'').'>Tipo</option><option value="price"'.($sortBy==='price'?' selected':'').'>'.$langs->trans('Total').'</option><option value="number"'.($sortBy==='number'?' selected':'').'>Numero</option><option value="id"'.($sortBy==='id'?' selected':'').'>ID</option></select><input type="hidden" name="sort_direction" value="'.$sortDirection.'"><span class="reservation-sortbar__arrows"><a class="reservation-sortbar__direction'.($sortDirection==='ASC'?' is-active':'').'" href="'.dol_escape_htmltag($ascendingUrl).'" title="Ascendente" aria-label="Orden ascendente">↑</a><a class="reservation-sortbar__direction'.($sortDirection==='DESC'?' is-active':'').'" href="'.dol_escape_htmltag($descendingUrl).'" title="Descendente" aria-label="Orden descendente">↓</a></span><a class="reservation-sortbar__reset" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">Limpiar orden</a></form>';
 	print '<table class="noborder centpercent"><tr class="liste_titre"><th>ID</th><th>'.$langs->trans('Customer').'</th><th>'.$langs->trans('Resource').'</th><th>Pase</th><th>'.$langs->trans('CheckIn').'</th><th>'.$langs->trans('CheckOut').'</th><th>'.$langs->trans('Breakfast').'</th><th class="right">Descuento</th><th class="right">'.$langs->trans('Total').'</th><th>'.$langs->trans('Status').'</th><th></th></tr>';
-	$res=$db->query("SELECT b.*,s.nom FROM ".$db->prefix()."reservas_booking b INNER JOIN ".$db->prefix()."societe s ON s.rowid=b.fk_soc LEFT JOIN ".$db->prefix()."reservas_ranch r ON b.resource_type='rancho' AND r.rowid=b.fk_space AND r.entity=b.entity LEFT JOIN ".$db->prefix()."cabinas_cabin c ON b.resource_type='cabina' AND c.rowid=b.fk_space AND c.entity=b.entity WHERE b.entity=".(int)$conf->entity." ORDER BY ".$sortOptions[$sortBy].' '.$sortDirection);
+	$reservationWhere = " WHERE b.entity=".(int)$conf->entity;
+	if ($reservationSearch !== '') {
+		$searchSql = $db->escape($reservationSearch);
+		$reservationWhere .= " AND (CAST(b.rowid AS CHAR) LIKE '%".$searchSql."%' OR s.nom LIKE '%".$searchSql."%' OR b.status LIKE '%".$searchSql."%' OR b.resource_type LIKE '%".$searchSql."%' OR CAST(COALESCE(r.number,c.number,l.rowid) AS CHAR) LIKE '%".$searchSql."%')";
+	}
+	$res=$db->query("SELECT b.*,s.nom FROM ".$db->prefix()."reservas_booking b INNER JOIN ".$db->prefix()."societe s ON s.rowid=b.fk_soc LEFT JOIN ".$db->prefix()."reservas_ranch r ON b.resource_type='rancho' AND r.rowid=b.fk_space AND r.entity=b.entity LEFT JOIN ".$db->prefix()."cabinas_cabin c ON b.resource_type='cabina' AND c.rowid=b.fk_space AND c.entity=b.entity LEFT JOIN ".$db->prefix()."reservas_lounge l ON b.resource_type='salon' AND l.rowid=b.fk_space AND l.entity=b.entity".$reservationWhere." ORDER BY ".$sortOptions[$sortBy].' '.$sortDirection);
 	if($res) while($r=$db->fetch_object($res)) {
 		if($r->resource_type==='cabina') {$q=$db->query("SELECT c.number,t.type FROM ".$db->prefix()."cabinas_cabin c INNER JOIN ".$db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.rowid=".(int)$r->fk_space." AND c.entity=".(int)$conf->entity); $x=$q?$db->fetch_object($q):false; $name=$x?$x->number.' ('.$langs->trans($x->type).')':'';}
 		elseif($r->resource_type==='rancho') {$q=$db->query("SELECT r.number,t.type FROM ".$db->prefix()."reservas_ranch r INNER JOIN ".$db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.rowid=".(int)$r->fk_space." AND r.entity=".(int)$conf->entity); $x=$q?$db->fetch_object($q):false; $name=$x?$x->number.' ('.$langs->trans($x->type).')':'';}
