@@ -116,18 +116,29 @@
 			var discount = window.reservationDiscount || { minNights: 3, percent: 0, passType: 'overnight' };
 			discount.passType = passTypeHidden.value;
 			var billableNights = discount.passType === 'day' ? 1 : nights;
-			var discountBase = isCabin ? rate * nights : (option && option.value ? rate : 0);
-			var discountAmount = discount.passType === 'overnight' && nights >= Number(discount.minNights) ? discountBase * Number(discount.percent) / 100 : 0;
-
 			breakfast.disabled = !isCabin;
 			if (!isCabin) breakfast.checked = false;
 			breakfastOptionRow.style.display = isCabin ? '' : 'none';
+			var accommodationAmount = isCabin ? rate * billableNights : (option && option.value ? rate : 0);
+			var breakfastAmount = isCabin && breakfast.checked ? breakfastRate * billableNights : 0;
+			var grossTotal = accommodationAmount + breakfastAmount;
+			var discountAmount = discount.passType === 'overnight' && nights >= Number(discount.minNights) ? grossTotal * Number(discount.percent) / 100 : 0;
+			var resourceType = option && option.value ? option.value.split(':')[0] : '';
+			var selectedDiscountDays = resourceType === 'rancho' ? (discount.ranchDays || []) : (discount.cabinDays || []);
+			var selectedDiscountPercent = resourceType === 'rancho' ? Number(discount.ranchPercent) : Number(discount.cabinPercent);
+			var startParts = dateParts(checkIn.value);
+			// Use the booked check-in date for weekday discounts, also for day passes.
+			if (option && startParts && (resourceType === 'rancho' || resourceType === 'cabina') && selectedDiscountPercent > 0) {
+				var checkInWeekday = new Date(Date.UTC(startParts[0], startParts[1] - 1, startParts[2])).getUTCDay();
+				checkInWeekday = checkInWeekday === 0 ? 7 : checkInWeekday;
+				if (selectedDiscountDays.indexOf(checkInWeekday) !== -1) discountAmount += grossTotal * selectedDiscountPercent / 100;
+			}
+			discountAmount = Math.min(discountAmount, grossTotal);
+
 			// Keep the breakfast status visible in the estimate for every reservation.
 			if (breakfastEstimateRow) breakfastEstimateRow.style.display = isRancho ? 'none' : '';
 			breakfastOutput.textContent = formatAmount(breakfast.checked ? breakfastRate * billableNights : 0);
 
-			var accommodationAmount = isCabin ? rate * billableNights : (option && option.value ? rate : 0);
-			var breakfastAmount = isCabin && breakfast.checked ? breakfastRate * billableNights : 0;
 			rateOutput.textContent = option && option.value
 				? formatAmount(rate) + (isCabin ? ' / ' + (card.getAttribute('data-nightly-label') || 'noche') : '')
 				: '—';
@@ -137,7 +148,7 @@
 			breakfastIncludedOutput.textContent = breakfast.checked ? 'Sí' : 'No';
 			discountEstimateRow.style.display = discountAmount > 0 ? '' : 'none';
 			document.getElementById('estimate-discount-amount').textContent = '−' + formatAmount(discountAmount);
-			totalOutput.textContent = formatAmount(accommodationAmount - discountAmount + breakfastAmount);
+			totalOutput.textContent = formatAmount(grossTotal - discountAmount);
 		}
 
 		function updatePassFields() {
