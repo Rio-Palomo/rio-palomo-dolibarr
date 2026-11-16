@@ -128,7 +128,7 @@
 			var selectedDiscountPercent = resourceType === 'rancho' ? Number(discount.ranchPercent) : Number(discount.cabinPercent);
 			var startParts = dateParts(checkIn.value);
 			// Use the booked check-in date for weekday discounts, also for day passes.
-			if (option && startParts && (resourceType === 'rancho' || resourceType === 'cabina') && selectedDiscountPercent > 0) {
+			if (option && startParts && (resourceType === 'rancho' || resourceType === 'cabina') && selectedDiscountPercent > 0 && (resourceType !== 'cabina' || discount.passType === 'day' || nights === 1)) {
 				var checkInWeekday = new Date(Date.UTC(startParts[0], startParts[1] - 1, startParts[2])).getUTCDay();
 				checkInWeekday = checkInWeekday === 0 ? 7 : checkInWeekday;
 				if (selectedDiscountDays.indexOf(checkInWeekday) !== -1) discountAmount += grossTotal * selectedDiscountPercent / 100;
