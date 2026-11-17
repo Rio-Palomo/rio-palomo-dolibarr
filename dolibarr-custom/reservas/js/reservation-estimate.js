@@ -17,6 +17,7 @@
 		var stayDaysRow = document.getElementById('reservation-nights-row');
 		var breakfast = bookingForm.querySelector('input[name="include_breakfast"]');
 		var breakfastPrice = bookingForm.querySelector('input[name="breakfast_price"]');
+		var disableReservationDiscount = bookingForm.querySelector('input[name="disable_reservation_discount"]');
 		var card = document.getElementById('reservation-estimate');
 		if (!resource || !checkIn || !checkOut || !stayDays || !breakfast || !card) return;
 
@@ -31,6 +32,8 @@
 		var breakfastPriceRow = document.getElementById('reservation-breakfast-price-row');
 		var breakfastEstimateRow = document.getElementById('reservation-estimate-breakfast-row');
 		var discountEstimateRow = document.getElementById('reservation-estimate-discount-row');
+		var weekdayOverrideRow = document.getElementById('reservation-weekday-discount-override-row');
+		var discountOverrideLabel = document.getElementById('reservation-discount-override-label');
 		var availabilityTimer;
 		var isRancho = card.getAttribute('data-is-ranch') === '1';
 
@@ -132,13 +135,26 @@
 			var accommodationAmount = isCabin ? rate * billableNights : (option && option.value ? rate : 0);
 			var breakfastAmount = isCabin && breakfast.checked ? breakfastRate * billableNights : 0;
 			var grossTotal = accommodationAmount + breakfastAmount;
-			var discountAmount = discount.passType === 'overnight' && nights >= Number(discount.minNights) ? grossTotal * Number(discount.percent) / 100 : 0;
 			var resourceType = option && option.value ? option.value.split(':')[0] : '';
+			var isCabinMultiNight = resourceType === 'cabina' && discount.passType === 'overnight' && nights > 1;
+			var durationDiscountApplies = discount.passType === 'overnight' && nights >= Number(discount.minNights) && Number(discount.percent) > 0;
+			var discountAmount = durationDiscountApplies && !(isCabinMultiNight && disableReservationDiscount && disableReservationDiscount.checked) ? grossTotal * Number(discount.percent) / 100 : 0;
 			var selectedDiscountDays = resourceType === 'rancho' ? (discount.ranchDays || []) : (discount.cabinDays || []);
 			var selectedDiscountPercent = resourceType === 'rancho' ? Number(discount.ranchPercent) : Number(discount.cabinPercent);
 			var startParts = dateParts(checkIn.value);
+			var weekdayDiscountDaySelected = false;
+			if (option && startParts && (resourceType === 'rancho' || resourceType === 'cabina') && selectedDiscountPercent > 0) {
+				var discountWeekday = new Date(Date.UTC(startParts[0], startParts[1] - 1, startParts[2])).getUTCDay();
+				discountWeekday = discountWeekday === 0 ? 7 : discountWeekday;
+				weekdayDiscountDaySelected = selectedDiscountDays.map(Number).indexOf(discountWeekday) !== -1;
+			}
+			var weekdayDiscountApplies = weekdayDiscountDaySelected && (resourceType !== 'cabina' || discount.passType === 'day' || nights === 1);
+			var showDiscountOverride = isCabinMultiNight ? durationDiscountApplies : weekdayDiscountDaySelected;
+			if (weekdayOverrideRow) weekdayOverrideRow.style.display = showDiscountOverride ? '' : 'none';
+			if (discountOverrideLabel) discountOverrideLabel.textContent = isCabinMultiNight ? 'Anular descuento para esta reserva (Noches)' : 'Anular descuento para esta reserva (Día marcado)';
+			if (!showDiscountOverride && disableReservationDiscount) disableReservationDiscount.checked = false;
 			// Use the booked check-in date for weekday discounts, also for day passes.
-			if (option && startParts && (resourceType === 'rancho' || resourceType === 'cabina') && selectedDiscountPercent > 0 && (resourceType !== 'cabina' || discount.passType === 'day' || nights === 1)) {
+			if (weekdayDiscountApplies && !(disableReservationDiscount && disableReservationDiscount.checked)) {
 				var checkInWeekday = new Date(Date.UTC(startParts[0], startParts[1] - 1, startParts[2])).getUTCDay();
 				checkInWeekday = checkInWeekday === 0 ? 7 : checkInWeekday;
 				if (selectedDiscountDays.indexOf(checkInWeekday) !== -1) discountAmount += grossTotal * selectedDiscountPercent / 100;
@@ -241,7 +257,7 @@
 			availabilityTimer = window.setTimeout(refreshCabinAvailability, 0);
 		}
 
-		[resource, breakfast, breakfastPrice].filter(Boolean).forEach(function (element) {
+		[resource, breakfast, breakfastPrice, disableReservationDiscount].filter(Boolean).forEach(function (element) {
 			element.addEventListener('change', updateEstimate);
 			element.addEventListener('input', updateEstimate);
 		});
