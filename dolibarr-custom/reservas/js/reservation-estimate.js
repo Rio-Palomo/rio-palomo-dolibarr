@@ -16,6 +16,7 @@
 		var stayDays = bookingForm.querySelector('input[name="stay_days"]');
 		var stayDaysRow = document.getElementById('reservation-nights-row');
 		var breakfast = bookingForm.querySelector('input[name="include_breakfast"]');
+		var breakfastPrice = bookingForm.querySelector('input[name="breakfast_price"]');
 		var card = document.getElementById('reservation-estimate');
 		if (!resource || !checkIn || !checkOut || !stayDays || !breakfast || !card) return;
 
@@ -25,7 +26,9 @@
 		var breakfastOutput = document.getElementById('estimate-breakfast-amount');
 		var breakfastIncludedOutput = document.getElementById('estimate-breakfast-included');
 		var totalOutput = document.getElementById('estimate-total');
+		var tariffTotalOutput = document.getElementById('estimate-tariff-total');
 		var breakfastOptionRow = document.getElementById('reservation-breakfast-option');
+		var breakfastPriceRow = document.getElementById('reservation-breakfast-price-row');
 		var breakfastEstimateRow = document.getElementById('reservation-estimate-breakfast-row');
 		var discountEstimateRow = document.getElementById('reservation-estimate-discount-row');
 		var availabilityTimer;
@@ -112,13 +115,20 @@
 			var rate = option ? Number(option.getAttribute('data-price')) || 0 : 0;
 			var period = option ? option.getAttribute('data-rate-period') : '';
 			var isCabin = period === 'night' || !!(option && option.value.indexOf('cabina:') === 0);
-			var breakfastRate = isCabin ? Number(option.getAttribute('data-breakfast-nightly')) || 0 : 0;
+			var breakfastIncluded = isCabin && option.getAttribute('data-breakfast-included') === '1';
+			var breakfastRate = isCabin ? (breakfastIncluded ? (Number(option.getAttribute('data-breakfast-nightly')) || 0) : (Number(breakfastPrice && breakfastPrice.value) || 0)) : 0;
 			var discount = window.reservationDiscount || { minNights: 3, percent: 0, passType: 'overnight' };
 			discount.passType = passTypeHidden.value;
 			var billableNights = discount.passType === 'day' ? 1 : nights;
+			if (isCabin && card.getAttribute('data-default-breakfast') === '1' && option.getAttribute('data-breakfast-default-applied') !== '1') {
+				if (!breakfast.dataset.userChanged) breakfast.checked = breakfastIncluded;
+				option.setAttribute('data-breakfast-default-applied', '1');
+			}
 			breakfast.disabled = !isCabin;
 			if (!isCabin) breakfast.checked = false;
 			breakfastOptionRow.style.display = isCabin ? '' : 'none';
+			if (breakfastPriceRow) breakfastPriceRow.style.display = isCabin && breakfast.checked && !breakfastIncluded ? '' : 'none';
+			if (breakfastPrice) breakfastPrice.required = isCabin && breakfast.checked && !breakfastIncluded;
 			var accommodationAmount = isCabin ? rate * billableNights : (option && option.value ? rate : 0);
 			var breakfastAmount = isCabin && breakfast.checked ? breakfastRate * billableNights : 0;
 			var grossTotal = accommodationAmount + breakfastAmount;
@@ -148,6 +158,7 @@
 			breakfastIncludedOutput.textContent = breakfast.checked ? 'Sí' : 'No';
 			discountEstimateRow.style.display = discountAmount > 0 ? '' : 'none';
 			document.getElementById('estimate-discount-amount').textContent = '−' + formatAmount(discountAmount);
+			if (tariffTotalOutput) tariffTotalOutput.textContent = formatAmount(grossTotal);
 			totalOutput.textContent = formatAmount(grossTotal - discountAmount);
 		}
 
@@ -230,10 +241,25 @@
 			availabilityTimer = window.setTimeout(refreshCabinAvailability, 0);
 		}
 
-		[resource, breakfast].forEach(function (element) {
+		[resource, breakfast, breakfastPrice].filter(Boolean).forEach(function (element) {
 			element.addEventListener('change', updateEstimate);
 			element.addEventListener('input', updateEstimate);
 		});
+		resource.addEventListener('change', function () {
+			var option = resource.options[resource.selectedIndex];
+			if (option && option.value.indexOf('cabina:') === 0 && option.getAttribute('data-breakfast-included') !== '1' && breakfastPrice) {
+				breakfastPrice.value = option.getAttribute('data-breakfast-nightly') || '';
+				updateEstimate();
+			}
+		});
+		breakfast.addEventListener('change', function () {
+			var option = resource.options[resource.selectedIndex];
+			if (breakfast.checked && option && option.getAttribute('data-breakfast-included') !== '1' && breakfastPrice && breakfastPrice.value === '') {
+				breakfastPrice.value = option.getAttribute('data-breakfast-nightly') || '';
+				updateEstimate();
+			}
+		});
+		breakfast.addEventListener('change', function () { breakfast.dataset.userChanged = '1'; });
 		stayDays.addEventListener('input', function () {
 			updateCheckoutFromDuration();
 			updateEstimate();

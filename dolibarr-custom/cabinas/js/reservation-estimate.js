@@ -6,6 +6,7 @@
 		var checkIn = document.querySelector('input[name="check_in"]');
 		var checkOut = document.querySelector('input[name="check_out"]');
 		var breakfast = document.querySelector('input[name="include_breakfast"]');
+		var breakfastPrice = document.querySelector('input[name="breakfast_price"]');
 		var card = document.getElementById('reservation-estimate');
 		if (!cabin || !checkIn || !checkOut || !breakfast || !card) return;
 
@@ -44,20 +45,19 @@
 			}
 
 			var cabinRate = option ? Number(option.getAttribute('data-nightly')) || 0 : 0;
-			var breakfastRate = option ? Number(option.getAttribute('data-breakfast-nightly')) || 0 : 0;
+			var breakfastIncluded = option && option.getAttribute('data-breakfast-available') === '1';
+			var breakfastRate = breakfastIncluded ? (Number(option.getAttribute('data-breakfast-nightly')) || 0) : (Number(breakfastPrice && breakfastPrice.value) || 0);
 			var offersBreakfast = option && option.getAttribute('data-breakfast-available') === '1';
-			breakfast.disabled = !offersBreakfast;
-			if (!offersBreakfast) breakfast.checked = false;
 
 			var cabinAmount = cabinRate * nights;
-			var breakfastAmount = breakfast.checked && offersBreakfast ? breakfastRate * nights : 0;
+			var breakfastAmount = breakfast.checked && (offersBreakfast || (breakfastPrice && breakfastPrice.value !== '')) ? breakfastRate * nights : 0;
 			nightsOutput.textContent = String(nights);
 			cabinOutput.textContent = formatAmount(cabinAmount);
 			breakfastOutput.textContent = formatAmount(breakfastAmount);
 			totalOutput.textContent = formatAmount(cabinAmount + breakfastAmount);
 		}
 
-		[cabin, checkIn, checkOut, breakfast].forEach(function (element) {
+		[cabin, checkIn, checkOut, breakfast, breakfastPrice].filter(Boolean).forEach(function (element) {
 			element.addEventListener('change', updateEstimate);
 			element.addEventListener('input', updateEstimate);
 		});

@@ -14,6 +14,7 @@ $formdata = array(
 	'check_in' => GETPOST('check_in', 'alphanohtml'),
 	'check_out' => GETPOST('check_out', 'alphanohtml'),
 	'include_breakfast' => GETPOSTINT('include_breakfast'),
+	'breakfast_price' => GETPOST('breakfast_price', 'alphanohtml'),
 	'status' => GETPOST('status', 'aZ09') ?: 'pending'
 );
 $reservationStatuses = array('pending', 'confirmed', 'in_progress', 'completed', 'cancelled');
@@ -82,18 +83,26 @@ if (in_array($action, array('add', 'update', 'delete'), true)) {
 					$checkInDay->setTime(0, 0);
 					$checkOutDay->setTime(0, 0);
 					$nights = (int) $checkInDay->diff($checkOutDay)->days;
-					$withBreakfast = ($formdata['include_breakfast'] && $cabin->includes_breakfast) ? 1 : 0;
+				$withBreakfast = $formdata['include_breakfast'] ? 1 : 0;
+				$breakfastRate = 0;
+				if ($withBreakfast) {
+					if ((int) $cabin->includes_breakfast) $breakfastRate = (float) $cabin->breakfast_price;
+					else {
+						$breakfastRate = price2num($formdata['breakfast_price']);
+						if ($formdata['breakfast_price'] === '' || $breakfastRate < 0) $errors[] = $langs->trans('BreakfastPriceRequired');
+					}
+				}
 					$cabinAmount = (float) $cabin->price_per_night * $nights;
-					$breakfastAmount = $withBreakfast ? (float) $cabin->breakfast_price * $nights : 0;
+				$breakfastAmount = $withBreakfast ? (float) $breakfastRate * $nights : 0;
 					$totalAmount = $cabinAmount + $breakfastAmount;
-					if ($action === 'add') {
+				if (!$errors && $action === 'add') {
 						$statusSql = $db->escape($formdata['status']);
 						$sql = "INSERT INTO ".$db->prefix()."cabinas_rental (fk_soc, fk_cabin, check_in, check_out, cabin_amount, includes_breakfast, breakfast_amount, total_amount, status, reservation_date, entity, datec) VALUES (".(int) $formdata['fk_soc'].", ".(int) $formdata['fk_cabin'].", '".$inSql."', '".$outSql."', ".(float) $cabinAmount.", ".(int) $withBreakfast.", ".(float) $breakfastAmount.", ".(float) $totalAmount.", '".$statusSql."', '".$db->idate(dol_now())."', ".(int) $conf->entity.", '".$db->idate(dol_now())."')";
-					} else {
+				} elseif (!$errors) {
 						$statusSql = $db->escape($formdata['status']);
 						$sql = "UPDATE ".$db->prefix()."cabinas_rental SET fk_soc=".(int) $formdata['fk_soc'].", fk_cabin=".(int) $formdata['fk_cabin'].", check_in='".$inSql."', check_out='".$outSql."', cabin_amount=".(float) $cabinAmount.", includes_breakfast=".(int) $withBreakfast.", breakfast_amount=".(float) $breakfastAmount.", total_amount=".(float) $totalAmount.", status='".$statusSql."' WHERE rowid=".(int) $id." AND entity=".(int) $conf->entity;
 					}
-					if ($db->query($sql)) {
+					if (!empty($sql) && $db->query($sql)) {
 						header('Location: '.$_SERVER['PHP_SELF']);
 						exit;
 					}
@@ -141,7 +150,8 @@ if ($isForm && $user->hasRight('cabinas', 'cabin', 'write')) {
 	if ($id) print '><span class="opacitymedium marginleftonly">'.$langs->trans('ReservationDatesLocked').'</span>';
 	else print '>';
 	print '</td></tr>';
-	print '<tr><td>'.$langs->trans('IncludeBreakfast').'</td><td><input type="checkbox" name="include_breakfast" value="1"'.($formdata['include_breakfast'] ? ' checked' : '').'> '.$langs->trans('BreakfastOnlyForEligibleCabinTypes').'</td></tr>';
+	print '<tr><td>'.$langs->trans('IncludeBreakfast').'</td><td><input type="checkbox" name="include_breakfast" value="1"'.($formdata['include_breakfast'] ? ' checked' : '').'></td></tr>';
+	print '<tr id="breakfast-price-row" style="display:none"><td>'.$langs->trans('BreakfastPrice').'</td><td><input type="number" min="0" step="0.01" name="breakfast_price" value="'.dol_escape_htmltag($formdata['breakfast_price']).'"></td></tr>';
 	print '<tr><td>'.$langs->trans('Status').'</td><td><select name="status" required>';
 	foreach ($reservationStatuses as $reservationStatus) {
 		print '<option value="'.dol_escape_htmltag($reservationStatus).'"'.($formdata['status'] === $reservationStatus ? ' selected' : '').'>'.dol_escape_htmltag($langs->trans($reservationStatusLabels[$reservationStatus])).'</option>';
@@ -156,8 +166,9 @@ if ($isForm && $user->hasRight('cabinas', 'cabin', 'write')) {
 		print '<div>'.$langs->trans('BreakfastAmount').': <span id="estimate-breakfast-amount">—</span></div>';
 		print '<div class="margin-top"><strong>'.$langs->trans('EstimatedTotal').': <span id="estimate-total">—</span></strong></div>';
 		print '<div class="opacitymedium">'.$langs->trans('EstimateUpdatesOnInput').'</div></div>';
-		print '<script defer src="'.dol_buildpath('/cabinas/js/reservation-estimate.js', 1).'"></script>';
+		print '<script defer src="'.dol_buildpath('/cabinas/js/reservation-estimate.js', 1).'?v=20261116-breakfast-total"></script>';
 	}
+	print '<script>(function(){var cabin=document.querySelector("[name=fk_cabin]"),breakfast=document.querySelector("[name=include_breakfast]"),price=document.querySelector("[name=breakfast_price]"),row=document.getElementById("breakfast-price-row");if(!cabin||!breakfast||!price||!row)return;function sync(changed){var o=cabin.options[cabin.selectedIndex],included=o&&o.getAttribute("data-breakfast-available")==="1";if(changed){breakfast.checked=!!included;if(price.value===""&&o)price.value=o.getAttribute("data-breakfast-nightly")||"";}row.style.display=breakfast.checked&&!included?"":"none";price.required=breakfast.checked&&!included;}cabin.addEventListener("change",function(){sync(true)});breakfast.addEventListener("change",function(){var o=cabin.options[cabin.selectedIndex];if(breakfast.checked&&price.value===""&&o)price.value=o.getAttribute("data-breakfast-nightly")||"";sync(false)});sync(false);})();</script>';
 	print '<div class="center"><input class="button" type="submit" value="'.$langs->trans('Save').'"> <a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">'.$langs->trans('Cancel').'</a></div></form>';
 } else {
 	if ($user->hasRight('cabinas', 'cabin', 'write')) print '<div class="tabsAction"><a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create">'.$langs->trans('NewReservation').'</a></div>';
