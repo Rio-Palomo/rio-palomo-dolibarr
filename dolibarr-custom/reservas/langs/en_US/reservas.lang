@@ -52,6 +52,7 @@ Capacity = Capacity
 Breakfast = Breakfast included
 IncludesBreakfast = Includes breakfast
 BreakfastPrice = Breakfast price
+TotalCabinNightlyPrice = Total per night (cabin + breakfast)
 NewCabin = Add cabin
 NewCabinType = Add cabin type
 ManageCabinTypes = Manage cabin types
