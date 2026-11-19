@@ -108,7 +108,7 @@ class ReservasBookingRepository extends ReservasRepository
 
 		$periodsByResource = array();
 		if ($resourceType === 'cabina') {
-			$sql = "SELECT rowid,fk_space,check_in,check_out FROM ".$this->db->prefix()."reservas_booking WHERE resource_type='cabina' AND entity=".$this->entity." AND status NOT IN ('cancelled','completed')";
+			$sql = "SELECT rowid,fk_space,check_in,check_out FROM ".$this->db->prefix()."reservas_booking WHERE resource_type='cabina' AND entity=".$this->entity." AND status NOT IN ('cancelled','completed','no_show')";
 			$result = $this->db->query($sql);
 			if ($result) while ($period = $this->db->fetch_object($result)) $periodsByResource[(int) $period->fk_space][] = array('start' => $period->check_in, 'end' => $period->check_out, 'booking_id' => (int) $period->rowid);
 
@@ -116,7 +116,7 @@ class ReservasBookingRepository extends ReservasRepository
 			$result = $this->db->query($sql);
 			if ($result) while ($period = $this->db->fetch_object($result)) $periodsByResource[(int) $period->fk_cabin][] = array('start' => $period->check_in, 'end' => $period->check_out);
 		} else {
-			$sql = "SELECT rowid,fk_space,check_in,check_out FROM ".$this->db->prefix()."reservas_booking WHERE resource_type='rancho' AND entity=".$this->entity." AND status NOT IN ('cancelled','completed')";
+			$sql = "SELECT rowid,fk_space,check_in,check_out FROM ".$this->db->prefix()."reservas_booking WHERE resource_type='rancho' AND entity=".$this->entity." AND status NOT IN ('cancelled','completed','no_show')";
 			$result = $this->db->query($sql);
 			if ($result) while ($period = $this->db->fetch_object($result)) $periodsByResource[(int) $period->fk_space][] = array('start' => $period->check_in, 'end' => $period->check_out, 'booking_id' => (int) $period->rowid);
 		}
@@ -139,13 +139,13 @@ class ReservasBookingRepository extends ReservasRepository
 		$from = $this->db->escape($start->format('Y-m-d H:i:s'));
 		$to = $this->db->escape($end->format('Y-m-d H:i:s'));
 		$resourceTypeSql = $this->db->escape($resourceType);
-		$sql = "SELECT rowid FROM ".$this->db->prefix()."reservas_booking WHERE resource_type='".$resourceTypeSql."' AND fk_space=".(int) $resourceId." AND entity=".$this->entity." AND status NOT IN ('cancelled','completed') AND check_in<'".$to."' AND check_out>'".$from."'";
+		$sql = "SELECT rowid FROM ".$this->db->prefix()."reservas_booking WHERE resource_type='".$resourceTypeSql."' AND fk_space=".(int) $resourceId." AND entity=".$this->entity." AND status NOT IN ('cancelled','completed','no_show') AND check_in<'".$to."' AND check_out>'".$from."'";
 		$result = $this->db->query($sql);
 		$issues = array();
 		if (!$result) $issues[] = array('type' => 'error', 'message' => $this->db->lasterror());
 		elseif ($this->db->num_rows($result)) $issues[] = array('type' => 'unavailable', 'message' => '');
 
-		if ($resourceType === 'cabina' && !in_array($bookingStatus, array('cancelled', 'completed'), true)) {
+		if ($resourceType === 'cabina' && !in_array($bookingStatus, array('cancelled', 'completed', 'no_show'), true)) {
 			$sql = "SELECT r.rowid FROM ".$this->db->prefix()."cabinas_rental r LEFT JOIN ".$this->db->prefix()."reservas_booking b ON b.legacy_id=r.rowid AND b.entity=r.entity WHERE b.rowid IS NULL AND r.fk_cabin=".(int) $resourceId." AND r.entity=".$this->entity." AND r.status NOT IN ('cancelled','completed','no_show') AND r.check_in<'".$to."' AND r.check_out>'".$from."'";
 			$result = $this->db->query($sql);
 			if (!$result) $issues[] = array('type' => 'error', 'message' => $this->db->lasterror());
@@ -168,7 +168,7 @@ class ReservasBookingRepository extends ReservasRepository
 		$monthEndExclusive = clone $monthEnd;
 		$monthEndExclusive->modify('+1 day');
 		$endSql = $this->db->escape($monthEndExclusive->format('Y-m-d 00:00:00'));
-		$sql = "SELECT b.rowid,b.resource_type,b.check_in,b.check_out,b.day_pass,b.status,s.nom AS customer,CASE WHEN b.resource_type='cabina' THEN CONCAT('Cabina ',c.number) WHEN b.resource_type='rancho' THEN CONCAT('Rancho ',r.number) ELSE CONCAT('Salón ',l.rowid) END AS space_name FROM ".$this->db->prefix()."reservas_booking b INNER JOIN ".$this->db->prefix()."societe s ON s.rowid=b.fk_soc LEFT JOIN ".$this->db->prefix()."cabinas_cabin c ON b.resource_type='cabina' AND c.rowid=b.fk_space AND c.entity=b.entity LEFT JOIN ".$this->db->prefix()."reservas_ranch r ON b.resource_type='rancho' AND r.rowid=b.fk_space AND r.entity=b.entity LEFT JOIN ".$this->db->prefix()."reservas_lounge l ON b.resource_type='salon' AND l.rowid=b.fk_space AND l.entity=b.entity WHERE b.entity=".$this->entity." AND b.status NOT IN ('cancelled','no_show') AND b.check_in<'".$endSql."' AND b.check_out>='".$startSql."'";
+		$sql = "SELECT b.rowid,b.resource_type,b.check_in,b.check_out,b.day_pass,b.status,s.nom AS customer,CASE WHEN b.resource_type='cabina' THEN CONCAT('Cabina ',c.number) WHEN b.resource_type='rancho' THEN CONCAT('Rancho ',r.number) ELSE CONCAT('Salón ',l.rowid) END AS space_name FROM ".$this->db->prefix()."reservas_booking b INNER JOIN ".$this->db->prefix()."societe s ON s.rowid=b.fk_soc LEFT JOIN ".$this->db->prefix()."cabinas_cabin c ON b.resource_type='cabina' AND c.rowid=b.fk_space AND c.entity=b.entity LEFT JOIN ".$this->db->prefix()."reservas_ranch r ON b.resource_type='rancho' AND r.rowid=b.fk_space AND r.entity=b.entity LEFT JOIN ".$this->db->prefix()."reservas_lounge l ON b.resource_type='salon' AND l.rowid=b.fk_space AND l.entity=b.entity WHERE b.entity=".$this->entity." AND b.status NOT IN ('cancelled','no_show','completed') AND b.check_in<'".$endSql."' AND b.check_out>='".$startSql."'";
 		$result = $this->db->query($sql);
 		$bookings = array();
 		if ($result) {
