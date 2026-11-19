@@ -22,8 +22,9 @@
 	$offset = ((int)$calendarMonth->format('N')) - 1;
 	$calendarDays = (int)$calendarMonthEnd->format('j');
 	$selectedKey = $calendarDate->format('Y-m-d');
+	$todayKey = $todayDate;
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-calendar.css', 1).'">';
-	print '<section class="reservation-calendar"><header class="reservation-calendar__header"><div><span class="reservation-calendar__eyebrow">RESERVAS</span><h2>Calendario de espacios</h2><p>Elige un día para consultar qué espacios están reservados.</p></div><nav aria-label="Navegar por mes"><a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$previousMonth->format('Y-m-d')).'" aria-label="Mes anterior">‹</a><strong>'.dol_escape_htmltag($calendarMonthLabel).'</strong><a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$nextMonth->format('Y-m-d')).'" aria-label="Mes siguiente">›</a><a class="reservation-calendar__today" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.date('Y-m-d')).'">Hoy</a></nav></header><div class="reservation-calendar__grid">';
+	print '<section class="reservation-calendar"><header class="reservation-calendar__header"><div><span class="reservation-calendar__eyebrow">RESERVAS</span><h2>Calendario de espacios</h2><p>Elige un día para consultar qué espacios están reservados.</p></div><nav aria-label="Navegar por mes"><a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$previousMonth->format('Y-m-d')).'" aria-label="Mes anterior">‹</a><strong>'.dol_escape_htmltag($calendarMonthLabel).'</strong><a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$nextMonth->format('Y-m-d')).'" aria-label="Mes siguiente">›</a><a class="reservation-calendar__today" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$todayKey).'">Hoy</a></nav></header><div class="reservation-calendar__grid">';
 	foreach ($weekdays as $weekday) print '<div class="reservation-calendar__weekday">'.$weekday.'</div>';
 	for ($blank=0; $blank<$offset; $blank++) print '<div class="reservation-calendar__blank" aria-hidden="true"></div>';
 	for ($dayNumber=1; $dayNumber<=$calendarDays; $dayNumber++) {
@@ -31,7 +32,7 @@
 		$dayBookings = isset($bookingsByDay[$dayKey]) ? $bookingsByDay[$dayKey] : array();
 		$spaceNames = array();
 		foreach ($dayBookings as $dayBooking) $spaceNames[$dayBooking['id']] = $dayBooking['space_name'].' · #'.$dayBooking['id'];
-		print '<a class="reservation-calendar__day'.($dayKey===$selectedKey?' is-selected':'').(count($spaceNames)?' has-bookings':'').'" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$dayKey).'"'.($dayKey===$selectedKey?' aria-current="date"':'').'><span>'.$dayNumber.'</span>';
+		print '<a class="reservation-calendar__day'.($dayKey===$selectedKey?' is-selected':'').($dayKey===$todayKey?' is-today':'').(count($spaceNames)?' has-bookings':'').'" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$dayKey).'"'.($dayKey===$todayKey?' aria-current="date"':'').'><span>'.$dayNumber.'</span>';
 		if ($spaceNames) foreach ($spaceNames as $spaceName) print '<small>'.dol_escape_htmltag($spaceName).'</small>';
 		else print '<small>Disponible</small>';
 		print '</a>';
@@ -44,7 +45,8 @@
 	} else print '<p class="reservation-calendar__empty">No hay espacios reservados para este día.</p>';
 	print '</div></section>';
 	print '<form method="GET" class="reservation-sortbar" id="reservation-sort" onsubmit="return false"><label class="reservation-sortbar__label" for="reservation-search">Buscar</label><input type="search" id="reservation-search" name="reservation_search" value="'.dol_escape_htmltag($reservationSearch).'" placeholder="ID, cliente, espacio o estado"><label class="reservation-sortbar__label" for="reservation-sort-select">Ordenar por</label><select class="flat reservation-sortbar__select" id="reservation-sort-select" name="sort_by"><option value="type"'.($sortBy==='type'?' selected':'').'>Tipo</option><option value="price"'.($sortBy==='price'?' selected':'').'>'.$langs->trans('Total').'</option><option value="number"'.($sortBy==='number'?' selected':'').'>Numero</option><option value="id"'.($sortBy==='id'?' selected':'').'>ID</option></select><input type="hidden" name="sort_direction" value="'.$sortDirection.'"><span class="reservation-sortbar__arrows"><a class="reservation-sortbar__direction'.($sortDirection==='ASC'?' is-active':'').'" href="'.dol_escape_htmltag($ascendingUrl).'" title="Ascendente" aria-label="Orden ascendente">↑</a><a class="reservation-sortbar__direction'.($sortDirection==='DESC'?' is-active':'').'" href="'.dol_escape_htmltag($descendingUrl).'" title="Descendente" aria-label="Orden descendente">↓</a></span><a class="reservation-sortbar__reset" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">Limpiar orden</a></form>';
-	print '<table class="noborder centpercent"><tr class="liste_titre"><th>ID</th><th>'.$langs->trans('Customer').'</th><th>'.$langs->trans('Resource').'</th><th>Pase</th><th>'.$langs->trans('CheckIn').'</th><th>'.$langs->trans('CheckOut').'</th><th>'.$langs->trans('Breakfast').'</th><th class="right">Importe de alojamiento</th><th class="right">Importe de desayuno</th><th class="right">Tarifa total</th><th class="right">Descuento</th><th class="right">'.$langs->trans('Total').'</th><th>'.$langs->trans('Status').'</th><th></th></tr>';
+	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-calendar.css', 1).'">';
+	print '<table class="noborder centpercent reservation-list"><tr class="liste_titre"><th>ID</th><th>'.$langs->trans('Customer').'</th><th>'.$langs->trans('Resource').'</th><th>Pase</th><th>'.$langs->trans('CheckIn').'</th><th>'.$langs->trans('CheckOut').'</th><th>'.$langs->trans('Breakfast').'</th><th class="right">Importe de alojamiento</th><th class="right">Importe de desayuno</th><th class="right">Tarifa total</th><th class="right">Descuento</th><th class="right">'.$langs->trans('Total').'</th><th>'.$langs->trans('Status').'</th><th></th></tr>';
 	foreach ($reservations as $r) {
 		if ($r->resource_type === 'cabina') $name = $r->cabin_number ? $r->cabin_number.' ('.$langs->trans($r->cabin_type).')' : '';
 		elseif ($r->resource_type === 'rancho') $name = $r->ranch_number ? $r->ranch_number.' ('.$langs->trans($r->ranch_type).')' : '';
@@ -53,7 +55,8 @@
 		$accommodationAmount = max(0, (float) $r->amount + (float) $r->discount_amount - $breakfastAmount);
 		$tariffTotal = $accommodationAmount + $breakfastAmount;
 
-		print '<tr class="oddeven"><td>'.(int)$r->rowid.
+		$statusClass = in_array($r->status, array('cancelled', 'no_show'), true) ? 'completed' : $r->status;
+		print '<tr class="oddeven reservation-row reservation-row--'.dol_escape_htmltag($statusClass).'"><td><span class="reservation-row__marker" aria-label="'.dol_escape_htmltag($langs->trans($labels[$statusClass] ?? 'ReservationStatusCompleted')).'" title="'.dol_escape_htmltag($langs->trans($labels[$statusClass] ?? 'ReservationStatusCompleted')).'"></span>'.(int)$r->rowid.
 		'</td><td>'.dol_escape_htmltag($r->nom).
 		'</td><td>'.$langs->trans($r->resource_type==='rancho'?'Rancho':($r->resource_type==='cabina'?'Cabin':'Lounge')).': '.dol_escape_htmltag($name).
 		'</td><td>'.($r->resource_type==='rancho'?'Día completo':((int)$r->day_pass ? 'Pase del día' : 'Pase normal')).
@@ -69,9 +72,9 @@
 		'</td>';
 		if ($user->hasRight('reservas', 'booking', 'write')) {
 			print '<td><form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="update_status"><input type="hidden" name="id" value="'.(int)$r->rowid.'"><select name="new_status" aria-label="Estado de la reserva '.(int)$r->rowid.'" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">';
-			foreach ($statuses as $statusOption) print '<option value="'.$statusOption.'"'.($r->status === $statusOption ? ' selected' : '').'>'.$langs->trans($labels[$statusOption]).'</option>';
+			foreach ($statuses as $statusOption) print '<option value="'.$statusOption.'"'.($statusClass === $statusOption ? ' selected' : '').'>'.$langs->trans($labels[$statusOption]).'</option>';
 			print '</select></form></td>';
-		} else print '<td>'.$langs->trans($labels[$r->status] ?? 'ReservationStatusPending').'</td>';
+		} else print '<td>'.$langs->trans($labels[$statusClass] ?? 'ReservationStatusPending').'</td>';
 		print '<td class="right">';
 		if($user->hasRight('reservas','booking','delete'))
 			print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.(int)$r->rowid.'"><button class="button">'.$langs->trans('Delete').'</button></form>';
