@@ -15,11 +15,6 @@ ModuleCabinasDesc = Cabinas description
 CabinasSetup = Cabinas setup
 Settings = Settings
 CabinasSetupPage = Cabinas setup page
-NewSection=New section
-CABINAS_MYPARAM1 = My param 1
-CABINAS_MYPARAM1Tooltip = My param 1 tooltip
-CABINAS_MYPARAM2=My param 2
-CABINAS_MYPARAM2Tooltip=My param 2 tooltip
 
 
 #
@@ -127,3 +122,7 @@ ReservationHours = Reservation hours
 pequeno = Small
 mediano = Medium
 grande = Large
+
+ReservasSetup = Reservation settings
+ReservasSetupPage = Configure check-in times and discounts in the Reservation Hours tab. Set prices from the spaces, cabins, and type lists.
+ReservasAbout = About the Reservations module

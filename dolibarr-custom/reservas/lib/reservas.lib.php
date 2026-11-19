@@ -31,10 +31,6 @@ function reservasAdminPrepareHead()
 {
 	global $langs, $conf;
 
-	// global $db;
-	// $extrafields = new ExtraFields($db);
-	// $extrafields->fetch_name_optionals_label('myobject');
-
 	$langs->load("reservas@reservas");
 
 	$h = 0;
@@ -50,39 +46,11 @@ function reservasAdminPrepareHead()
 	$head[$h][2] = 'schedule';
 	$h++;
 
-	/*
-	$head[$h][0] = dolBuildUrl(dol_buildpath("/reservas/admin/myobject_extrafields.php", 1));
-	$head[$h][1] = $langs->trans("ExtraFields");
-	$nbExtrafields = (isset($extrafields->attributes['myobject']['label']) && is_countable($extrafields->attributes['myobject']['label'])) ? count($extrafields->attributes['myobject']['label']) : 0;
-	if ($nbExtrafields > 0) {
-		$head[$h][1] .= '<span class="badge marginleftonlyshort">' . $nbExtrafields . '</span>';
-	}
-	$head[$h][2] = 'myobject_extrafields';
-	$h++;
-
-	$head[$h][0] = dolBuildUrl(dol_buildpath("/reservas/admin/myobjectline_extrafields.php", 1));
-	$head[$h][1] = $langs->trans("ExtraFieldsLines");
-	$nbExtrafields = (isset($extrafields->attributes['myobjectline']['label']) && is_countable($extrafields->attributes['myobjectline']['label'])) ? count($extrafields->attributes['myobject']['label']) : 0;
-	if ($nbExtrafields > 0) {
-		$head[$h][1] .= '<span class="badge marginleftonlyshort">' . $nbExtrafields . '</span>';
-	}
-	$head[$h][2] = 'myobject_extrafieldsline';
-	$h++;
-	*/
-
 	$head[$h][0] = dolBuildUrl(dol_buildpath("/reservas/admin/about.php", 1));
 	$head[$h][1] = $langs->trans("About");
 	$head[$h][2] = 'about';
 	$h++;
 
-	// Show more tabs from modules
-	// Entries must be declared in modules descriptor with line
-	//$this->tabs = array(
-	//	'entity:+tabname:Title:@reservas:/reservas/mypage.php?id=__ID__'
-	//); // to add new tab
-	//$this->tabs = array(
-	//	'entity:-tabname:Title:@reservas:/reservas/mypage.php?id=__ID__'
-	//); // to remove a tab
 	complete_head_from_modules($conf, $langs, null, $head, $h, 'reservas@reservas');
 
 	complete_head_from_modules($conf, $langs, null, $head, $h, 'reservas@reservas', 'remove');
@@ -101,4 +69,71 @@ function reservasPrice($amount)
 	global $langs;
 
 	return price($amount, 0, $langs, 1, -1, -1, 'CRC');
+}
+
+/**
+ * Calculate the charge, breakfast and discounts for a reservation.
+ *
+ * This function contains business rules only; callers remain responsible for
+ * validating dates, loading the resource and saving the returned amounts.
+ *
+ * @param string $resourceType Resource type (cabina, rancho or salon)
+ * @param DateTime $start Reservation start
+ * @param DateTime $end Reservation end
+ * @param float $resourcePrice Price for the resource
+ * @param bool $includeBreakfast Whether breakfast was selected
+ * @param float $includedBreakfastPrice Resource's included-breakfast price
+ * @param string $customBreakfastPrice User-entered breakfast price
+ * @param bool $resourceIncludesBreakfast Whether breakfast is included
+ * @param bool $dayPass Whether this is a day pass
+ * @param bool $disableDiscount Whether discounts were overridden
+ * @param int $discountMinNights Minimum nights for stay discount
+ * @param float $discountPercent Stay discount percentage
+ * @param array $discountDays Weekdays eligible for the resource discount
+ * @param float $weekdayDiscountPercent Weekday discount percentage
+ * @return array{days:int,chargeNights:int,breakfast:int,breakfastRate:float,breakfastAmount:float,grossTotal:float,discountAmount:float,total:float,error:string}
+ */
+function reservasCalculatePricing($resourceType, $start, $end, $resourcePrice, $includeBreakfast, $includedBreakfastPrice, $customBreakfastPrice, $resourceIncludesBreakfast, $dayPass, $disableDiscount, $discountMinNights, $discountPercent, $discountDays, $weekdayDiscountPercent)
+{
+	$startDay = clone $start;
+	$endDay = clone $end;
+	$startDay->setTime(0, 0);
+	$endDay->setTime(0, 0);
+	$days = (int) $startDay->diff($endDay)->days;
+	$chargeNights = $dayPass ? 1 : $days;
+	$breakfastOption = $resourceType === 'cabina' && $includeBreakfast;
+	$breakfast = $breakfastOption ? 1 : 0;
+	$breakfastRate = 0;
+	$error = '';
+
+	if ($breakfastOption) {
+		if ($resourceIncludesBreakfast) {
+			$breakfastRate = (float) $includedBreakfastPrice;
+		} else {
+			$breakfastRate = price2num($customBreakfastPrice);
+			if ($customBreakfastPrice === '' || $breakfastRate < 0) $error = 'BreakfastPriceRequired';
+		}
+	}
+
+	$breakfastAmount = $breakfastOption ? (float) $breakfastRate * $chargeNights : 0;
+	$accommodationAmount = (float) $resourcePrice * ($resourceType === 'cabina' ? $chargeNights : 1);
+	$grossTotal = $accommodationAmount + $breakfastAmount;
+	$disableNightDiscount = $resourceType === 'cabina' && !$dayPass && $days > 1 && $disableDiscount;
+	$discountAmount = (!$dayPass && $days >= $discountMinNights && !$disableNightDiscount) ? $grossTotal * $discountPercent / 100 : 0;
+	if (!$disableDiscount && in_array($resourceType, array('rancho', 'cabina'), true) && $weekdayDiscountPercent > 0 && in_array((int) $startDay->format('N'), $discountDays, true) && ($resourceType !== 'cabina' || $dayPass || $days === 1)) {
+		$discountAmount += $grossTotal * $weekdayDiscountPercent / 100;
+	}
+	$discountAmount = min($grossTotal, $discountAmount);
+
+	return array(
+		'days' => $days,
+		'chargeNights' => $chargeNights,
+		'breakfast' => $breakfast,
+		'breakfastRate' => (float) $breakfastRate,
+		'breakfastAmount' => (float) $breakfastAmount,
+		'grossTotal' => (float) $grossTotal,
+		'discountAmount' => (float) $discountAmount,
+		'total' => (float) ($grossTotal - $discountAmount),
+		'error' => $error,
+	);
 }
