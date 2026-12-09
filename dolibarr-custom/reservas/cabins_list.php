@@ -61,7 +61,9 @@ if ($isForm) {
 }
 
 llxHeader('', $langs->trans('Cabins'));
-print load_fiche_titre($langs->trans('Cabins'));
+print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-ui.css', 1).'?v=20261119-redesign-16">';
+print '<div class="reservas-app reservas-app--admin"><header class="reservas-hero reservas-hero--compact"><div class="reservas-hero__copy"><a class="reservas-back-link" href="'.DOL_URL_ROOT.'/custom/reservas/reservations_list.php"><span aria-hidden="true">←</span> Reservas</a><span class="reservas-hero__eyebrow"><i></i> RÍO PALOMO <span>·</span> ESPACIOS</span><h1>'.($isForm ? ($action === 'edit' ? 'Editar cabina' : 'Nueva cabina') : $langs->trans('Cabins')).'</h1><p>Administra las cabinas y consulta su valor por noche.</p></div></header>';
 require __DIR__.'/tpl/cabins_list.tpl.php';
+print '</div>';
 llxFooter();
 $db->close();
