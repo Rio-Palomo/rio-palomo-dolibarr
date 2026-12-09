@@ -2,7 +2,28 @@
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-ui.css', 1).'?v=20261119-redesign-16">';
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-availability.css', 1).'?v=20261119-redesign-16">';
 	print '<header class="reservas-hero reservas-hero--form"><div class="reservas-hero__copy"><a class="reservas-back-link" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'"><span aria-hidden="true">←</span> Volver a reservas</a><span class="reservas-hero__eyebrow"><i></i> RÍO PALOMO <span>·</span> ESPACIOS</span><h1>Nueva reserva</h1><p>Busca disponibilidad y prepara los detalles de la estancia.</p></div></header>';
-	print '<section class="reservation-availability"><div class="reservation-availability__intro"><span class="reservation-availability__eyebrow">RESERVAS</span><h2>Encuentra un espacio libre</h2><p>Consulta disponibilidad por fecha y selecciona el espacio que quieres reservar.</p></div><form method="GET" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'" class="reservation-availability__search"><input type="hidden" name="action" value="create"><label>Tipo de espacio<select id="reservation-resource-category" name="resource_category" required><option value="cabina"'.($resourceCategory==='cabina'?' selected':'').'>Cabina</option><option value="rancho"'.($resourceCategory==='rancho'?' selected':'').'>Rancho</option><option value="salon"'.($resourceCategory==='salon'?' selected':'').'>Salón</option></select></label>';
+	
+	print '<section class="reservation-availability">
+	<div class="reservation-availability__intro">
+	<span class="reservation-availability__eyebrow">RESERVAS</span>
+	<h2>Encuentra un espacio libre</h2>
+	<p>Consulta disponibilidad por fecha y selecciona el espacio que quieres reservar.</p>
+
+	</div>
+	<form method="GET" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).
+	'" class="reservation-availability__search">
+	<input type="hidden" name="action" 
+	value="create">
+	<label>Tipo de espacio
+	<select id="reservation-resource-category" 
+	name="resource_category" required>
+	<option value="cabina"'
+	.($resourceCategory==='cabina'?' selected':'').
+	'>Cabina</option><option value="rancho"'.
+	($resourceCategory==='rancho'?' selected':'')
+	.'>Rancho</option></select></label>';
+
+
 	if ($resourceCategory === 'rancho') print '<label>Día de reserva<input type="date" name="check_in_date" required value="'.dol_escape_htmltag($checkInDate ?: substr($f['check_in'], 0, 10)).'"></label>';
 	else print '<label>Entrada<input type="date" name="check_in_date" required value="'.dol_escape_htmltag(substr($f['check_in'], 0, 10)).'"></label><label>Salida<input type="date" name="check_out_date" required value="'.dol_escape_htmltag(substr($f['check_out'], 0, 10)).'"></label>';
 	print '<button class="button" type="submit" name="availability_search" value="1">Consultar fechas</button></form>';

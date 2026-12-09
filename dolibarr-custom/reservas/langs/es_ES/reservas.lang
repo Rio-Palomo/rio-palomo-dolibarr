@@ -77,3 +77,7 @@ grande = Grande
 ReservasSetup = Configuración de reservas
 ReservasSetupPage = Configura horarios y descuentos en la pestaña Horarios. Ajusta las tarifas desde los listados de espacios, cabinas y tipos.
 ReservasAbout = Acerca del módulo Reservas
+
+NewCabinType = Agregar tipo de cabina
+ManageCabinTypes = Gestionar tipos de cabina
+BackToCabins = Volver a cabinas

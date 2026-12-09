@@ -139,7 +139,7 @@ $isForm = in_array($action, array('create', 'add'), true) && $user->hasRight('re
 if ($isForm) {
 	$customers = $bookingRepository->findCustomers();
 	$resourcesByType = array();
-	foreach (array('rancho', 'cabina', 'salon') as $resourceType) $resourcesByType[$resourceType] = $bookingRepository->findResources($resourceType);
+	foreach (array('rancho', 'cabina') as $resourceType) $resourcesByType[$resourceType] = $bookingRepository->findResources($resourceType);
 	$cabinPeriodsById = $bookingRepository->findBookingPeriods('cabina');
 	$ranchPeriodsById = $bookingRepository->findBookingPeriods('rancho');
 } else {
