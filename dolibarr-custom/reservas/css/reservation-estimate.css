@@ -101,19 +101,19 @@
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
-	gap: 10px 14px;
+	gap: 12px 14px;
 	width: 100%;
-	margin: 12px 0 18px;
-	padding: 14px 18px;
-	border: 1px solid #dce6ef;
-	border-radius: 12px;
-	background: #f7faff;
-	box-shadow: 0 3px 12px rgba(26, 67, 105, 0.06);
+	margin: 14px 0 18px;
+	padding: 16px 18px;
+	border: 1px solid #e3ebe5;
+	border-radius: 16px;
+	background: linear-gradient(120deg, #fbfdfb, #f4f8f5);
+	box-shadow: 0 6px 20px rgba(31, 62, 47, .045);
 }
 
 .reservation-sortbar__label {
 	margin: 0;
-	color: #294b68;
+	color: #345548;
 	font-weight: 700;
 }
 
@@ -142,10 +142,10 @@
 	height: 34px;
 	align-items: center;
 	justify-content: center;
-	border: 1px solid #cbd9e6;
-	border-radius: 8px;
+	border: 1px solid #dce7df;
+	border-radius: 10px;
 	background: #fff;
-	color: #355a78;
+	color: #426354;
 	font-size: 1.2rem;
 	line-height: 1;
 	text-decoration: none;
@@ -153,9 +153,9 @@
 
 .reservation-sortbar__direction:hover,
 .reservation-sortbar__direction.is-active {
-	border-color: #2e668f;
-	background: #e4f0fb;
-	color: #173f63;
+	border-color: #8db9a0;
+	background: #eaf5ed;
+	color: #246648;
 }
 
 @media (max-width: 640px) {

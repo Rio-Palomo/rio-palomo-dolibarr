@@ -149,13 +149,14 @@ if ($isForm) {
 	$reservations = $bookingRepository->findReservations($reservationSearch, $sortBy, $sortDirection);
 }
 llxHeader('', $langs->trans('Reservations'));
-print load_fiche_titre($langs->trans('Reservations'));
 
+print '<div class="reservas-app '.($isForm ? 'reservas-app--form' : 'reservas-app--list').'">';
 if ($isForm) {
 	include __DIR__.'/tpl/reservation_form.tpl.php';
 } else {
 	include __DIR__.'/tpl/reservation_list.tpl.php';
 }
+print '</div>';
 print '<script defer src="'.dol_buildpath('/reservas/js/reservation-page.js', 1).'"></script>';
 llxFooter();
 $db->close();

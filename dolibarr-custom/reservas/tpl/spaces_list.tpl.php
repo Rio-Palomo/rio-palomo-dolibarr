@@ -3,7 +3,7 @@ if ($isForm) {
 	$formAction = $action === 'create' ? 'add' : 'update';
 	print '<form method="POST" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="'.$formAction.'"><input type="hidden" name="category" value="'.dol_escape_htmltag($category).'">';
 	if ($id) print '<input type="hidden" name="id" value="'.(int) $id.'">';
-	print '<table class="border centpercent">';
+	print '<table class="border centpercent reservation-admin-form">';
 	if ($category === 'rancho') {
 		print '<tr><td>'.$langs->trans('RanchType').'</td><td><select name="fk_ranch_type" required><option value="">—</option>';
 		foreach ($ranchTypes as $ranchType) {
@@ -17,15 +17,14 @@ if ($isForm) {
 } else {
 	if ($user->hasRight('reservas', 'booking', 'write')) {
 		print '<div class="tabsAction">';
-		if ($lounge) print '<a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=edit&id='.(int) $lounge->rowid.'&category=salon">Editar salón</a>';
-		else print '<a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create&category=salon">'.$langs->trans('NewLounge').'</a>';
-		print ' <a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create&category=rancho">Nuevo rancho</a> <a class="butAction" href="'.DOL_URL_ROOT.'/custom/reservas/ranch_types_list.php">'.$langs->trans('ManageRanchTypes').'</a></div>';
+		if ($lounge) print '<a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=edit&id='.(int) $lounge->rowid.'&category=salon">Editar salón</a> ';
+		print '<a class="butAction" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create&category=rancho">Nuevo rancho</a> <a class="butAction" href="'.DOL_URL_ROOT.'/custom/reservas/ranch_types_list.php">'.$langs->trans('ManageRanchTypes').'</a></div>';
 	}
-	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-estimate.css', 1).'">';
+	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-estimate.css', 1).'?v=20261119-redesign-16">';
 	$ascendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=ASC';
 	$descendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=DESC';
 	print '<form method="GET" class="reservation-sortbar" id="space-sort"><label class="reservation-sortbar__label" for="space-sort-select">Ordenar por</label><select class="flat reservation-sortbar__select" id="space-sort-select" name="sort_by" onchange="this.form.submit()"><option value="type"'.($sortBy === 'type' ? ' selected' : '').'>Tipo</option><option value="price"'.($sortBy === 'price' ? ' selected' : '').'>'.$langs->trans('SpacePrice').'</option><option value="number"'.($sortBy === 'number' ? ' selected' : '').'>Numero</option></select><input type="hidden" name="sort_direction" value="'.$sortDirection.'"><span class="reservation-sortbar__arrows"><a class="reservation-sortbar__direction'.($sortDirection === 'ASC' ? ' is-active' : '').'" href="'.dol_escape_htmltag($ascendingUrl).'" title="Ascendente" aria-label="Orden ascendente">↑</a><a class="reservation-sortbar__direction'.($sortDirection === 'DESC' ? ' is-active' : '').'" href="'.dol_escape_htmltag($descendingUrl).'" title="Descendente" aria-label="Orden descendente">↓</a></span><a class="reservation-sortbar__reset" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">Limpiar orden</a></form>';
-	print '<table class="noborder centpercent"><tr class="liste_titre"><th>Tipo</th><th>Numero</th><th>'.$langs->trans('Capacity').'</th><th class="right">'.$langs->trans('SpacePrice').'</th><th>Incluye parrilla</th><th></th></tr>';
+	print '<div class="reservation-admin-list-shell" role="region" aria-label="Lista de ranchos y salón" tabindex="0"><table class="noborder centpercent"><tr class="liste_titre"><th>Tipo</th><th>Numero</th><th>'.$langs->trans('Capacity').'</th><th class="right">'.$langs->trans('SpacePrice').'</th><th>Incluye parrilla</th><th></th></tr>';
 	foreach ($ranches as $ranch) {
 		$typeLabel = $langs->trans($ranch->type);
 		$typeLabel = ucfirst($typeLabel === $ranch->type ? $ranch->type : $typeLabel);
@@ -48,5 +47,5 @@ if ($isForm) {
 		}
 		print '</td></tr>';
 	}
-	print '</table>';
+	print '</table></div>';
 }

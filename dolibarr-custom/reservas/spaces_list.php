@@ -87,7 +87,9 @@ if ($isForm) {
 }
 
 llxHeader('', $langs->trans('Spaces'));
-print load_fiche_titre($langs->trans('Spaces'));
+print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-ui.css', 1).'?v=20261119-redesign-16">';
+print '<div class="reservas-app reservas-app--admin"><header class="reservas-hero reservas-hero--compact"><div class="reservas-hero__copy"><a class="reservas-back-link" href="'.DOL_URL_ROOT.'/custom/reservas/reservations_list.php"><span aria-hidden="true">←</span> Reservas</a><span class="reservas-hero__eyebrow"><i></i> RÍO PALOMO <span>·</span> RANCHOS</span><h1>'.($isForm ? (($category === 'rancho' ? 'rancho' : 'salón').' · '.($action === 'edit' ? 'Editar' : 'Nuevo')) : $langs->trans('Spaces')).'</h1><p>Configura los ranchos y el salón disponibles para recibir reservas.</p></div></header>';
 require __DIR__.'/tpl/spaces_list.tpl.php';
+print '</div>';
 llxFooter();
 $db->close();

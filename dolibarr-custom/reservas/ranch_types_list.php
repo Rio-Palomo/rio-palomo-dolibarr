@@ -54,7 +54,9 @@ if ($isForm) {
 }
 
 llxHeader('', $langs->trans('RanchTypes'));
-print load_fiche_titre($langs->trans('RanchTypes'));
+print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-ui.css', 1).'?v=20261119-redesign-16">';
+print '<div class="reservas-app reservas-app--admin"><header class="reservas-hero reservas-hero--compact"><div class="reservas-hero__copy"><a class="reservas-back-link" href="'.DOL_URL_ROOT.'/custom/reservas/spaces_list.php"><span aria-hidden="true">←</span> '.$langs->trans('Spaces').'</a><span class="reservas-hero__eyebrow"><i></i> RÍO PALOMO <span>·</span> RANCHOS</span><h1>'.($isForm ? ($action === 'edit' ? 'Editar tipo de rancho' : 'Nuevo tipo de rancho') : $langs->trans('RanchTypes')).'</h1><p>Configura las capacidades y tarifas que definen tus ranchos.</p></div></header>';
 require __DIR__.'/tpl/ranch_types_list.tpl.php';
+print '</div>';
 llxFooter();
 $db->close();

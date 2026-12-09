@@ -56,7 +56,9 @@ if ($isForm) {
 }
 
 llxHeader('', $langs->trans('CabinTypes'));
-print load_fiche_titre($langs->trans('CabinTypes'));
+print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-ui.css', 1).'?v=20261119-redesign-16">';
+print '<div class="reservas-app reservas-app--admin"><header class="reservas-hero reservas-hero--compact"><div class="reservas-hero__copy"><a class="reservas-back-link" href="'.DOL_URL_ROOT.'/custom/reservas/cabins_list.php"><span aria-hidden="true">←</span> Cabinas</a><span class="reservas-hero__eyebrow"><i></i> RÍO PALOMO <span>·</span> ESPACIOS</span><h1>'.($isForm ? ($action === 'edit' ? 'Editar tipo de cabina' : 'Nuevo tipo de cabina') : $langs->trans('CabinTypes')).'</h1><p>Define capacidad, tarifas y servicio de desayuno para las cabinas.</p></div></header>';
 require __DIR__.'/tpl/cabin_types_list.tpl.php';
+print '</div>';
 llxFooter();
 $db->close();
