@@ -306,3 +306,18 @@
 @media (prefers-reduced-motion: reduce) {
 	.reservas-primary-action { transition: none; }
 }
+
+/* Mantiene alineados los botones de tipos de cabina al hacer zoom. */
+.reservas-app--admin .cabin-type-page-actions { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); justify-content: start; align-items: start; gap: 10px; }
+.reservas-app--admin .cabin-type-page-actions .butAction { box-sizing: border-box; min-width: 0; max-width: 100%; text-align: center; }
+@media (max-width: 640px) {
+	.reservas-app--admin .cabin-type-page-actions { grid-template-columns: minmax(0, 1fr); }
+	.reservas-app--admin .cabin-type-page-actions .butAction { width: 100%; }
+}
+
+
+.reservas-app--admin .cabin-type-row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; min-width: 150px; white-space: nowrap; }
+.reservas-app--admin .cabin-type-row-actions > a { flex: 0 0 auto; }
+.reservas-app--admin .cabin-type-row-actions > form { display: inline-flex; flex: 0 0 auto; margin: 0; }
+.reservas-app--admin .cabin-type-row-actions .button { margin: 0; }
+
