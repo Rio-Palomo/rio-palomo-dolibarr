@@ -1,4 +1,7 @@
 <?php
+	$ranchDateValue = $checkInDate ?: substr($f['check_in'], 0, 10);
+	$ranchCabinCheckout = DateTime::createFromFormat('!Y-m-d', $ranchDateValue);
+	if ($ranchCabinCheckout) $ranchCabinCheckout->modify('+1 day');
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-ui.css', 1).'?v=20261119-redesign-16">';
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-availability.css', 1).'?v=20261119-redesign-16">';
 	print '<header class="reservas-hero reservas-hero--form"><div class="reservas-hero__copy"><a class="reservas-back-link" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'"><span aria-hidden="true">←</span> Volver a reservas</a><span class="reservas-hero__eyebrow"><i></i> RÍO PALOMO <span>·</span> ESPACIOS</span><h1>Nueva reserva</h1><p>Busca disponibilidad y prepara los detalles de la estancia.</p></div></header>';
@@ -105,7 +108,7 @@ if ($resourceCategory === 'cabina') {
 	}
 	if ($resourceCategory === 'rancho') {
 		print '<tr><td>Día de reserva</td><td><input type="date" name="check_in_date" required value="'.dol_escape_htmltag(substr($f['check_in'], 0, 10)).'"></td></tr>';
-		print '<tr style="display:none"><td colspan="2"><input type="hidden" name="pass_type" value="day"><input type="hidden" name="check_out_date" value="'.dol_escape_htmltag(substr($f['check_in'], 0, 10)).'"><input type="hidden" name="stay_days" value="1"></td></tr>';
+		print '<tr style="display:none"><td colspan="2"><input type="hidden" name="pass_type" value="day"><input type="hidden" name="check_out_date" value="'.dol_escape_htmltag($ranchCabinCheckout ? $ranchCabinCheckout->format('Y-m-d') : '').'"><input type="hidden" name="stay_days" value="1"></td></tr>';
 		print '<tr id="reservation-breakfast-option" style="display:none"><td colspan="2"><input type="hidden" name="include_breakfast" value="0"></td></tr>';
 		print '<tr id="reservation-weekday-discount-override-row" style="display:none"><td>Descuento a anular</td><td><label><input type="checkbox" name="disable_reservation_discount" value="1"'.($f['disable_reservation_discount'] ? ' checked' : '').'> <span id="reservation-discount-override-label">Anular descuento para esta reserva (Día marcado)</span></label></td></tr>';
 	} else {

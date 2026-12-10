@@ -10,7 +10,19 @@
 		if (category) {
 			category.addEventListener('change', function () {
 				form.noValidate = true;
-				form.submit();
+				if (button && form.requestSubmit) {
+					form.requestSubmit(button);
+				} else {
+					var search = form.querySelector('input[name="availability_search"]');
+					if (!search) {
+						search = document.createElement('input');
+						search.type = 'hidden';
+						search.name = 'availability_search';
+						form.appendChild(search);
+					}
+					search.value = '1';
+					form.submit();
+				}
 			});
 		}
 		if (!date || !button || !category || category.value !== 'rancho') return;
