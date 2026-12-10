@@ -157,6 +157,6 @@ if ($isForm) {
 	include __DIR__.'/tpl/reservation_list.tpl.php';
 }
 print '</div>';
-print '<script defer src="'.dol_buildpath('/reservas/js/reservation-page.js', 1).'?v=20261210-availability-switch"></script>';
+print '<script defer src="'.dol_buildpath('/reservas/js/reservation-page.js', 1).'?v=20261210-calendar-deselect"></script>';
 llxFooter();
 $db->close();

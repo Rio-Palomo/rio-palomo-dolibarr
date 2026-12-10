@@ -321,3 +321,16 @@
 .reservas-app--admin .cabin-type-row-actions > form { display: inline-flex; flex: 0 0 auto; margin: 0; }
 .reservas-app--admin .cabin-type-row-actions .button { margin: 0; }
 
+
+.reservas-app--admin .cabin-discount-days { display: flex; box-sizing: border-box; flex-wrap: nowrap; align-items: center; gap: 12px; max-width: 100%; overflow-x: auto; white-space: nowrap; padding: 2px 2px 6px; }
+.reservas-app--admin .cabin-discount-day { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
+
+
+.reservas-app--admin .reservation-schedule-discount-box { width: 100%; margin: 18px 0 24px; }
+.reservas-app--admin .reservation-schedule-discount-box > table { width: 100%; table-layout: fixed; }
+.reservas-app--admin .reservation-schedule-discount-box > table td:first-child { width: 240px; }
+.reservas-app--admin .reservation-schedule-discount-box > table td:last-child { width: auto; }
+@media (max-width: 600px) {
+	.reservas-app--admin .reservation-schedule-discount-box > table td:first-child { width: 190px; }
+}
+

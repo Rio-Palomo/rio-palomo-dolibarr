@@ -184,7 +184,41 @@
 		window.setInterval(refreshReservationStatuses, 10000);
 	}
 
+	function initCalendarSelectionDeselect() {
+		var calendar = document.querySelector('.reservation-calendar');
+		if (!calendar) return;
+
+		document.addEventListener('click', function (event) {
+			if (!event.target.closest || event.target.closest('.reservation-calendar__day, .reservation-calendar__create, a, button, input, select, textarea, form')) return;
+
+			var selectedDay = calendar.querySelector('.reservation-calendar__day.is-selected');
+			if (!selectedDay) return;
+			selectedDay.classList.remove('is-selected');
+
+			var currentUrl = new URL(window.location.href);
+			currentUrl.searchParams.delete('calendar_date');
+			window.history.replaceState(null, '', currentUrl.pathname + currentUrl.search + currentUrl.hash);
+
+			var details = calendar.querySelector('.reservation-calendar__details');
+			if (!details) return;
+			var heading = details.querySelector('h3');
+			if (heading) heading.textContent = 'Selecciona un día del calendario';
+			var bookings = details.querySelector('.reservation-calendar__bookings');
+			if (bookings) bookings.remove();
+			var empty = details.querySelector('.reservation-calendar__empty');
+			if (!empty) {
+				empty = document.createElement('p');
+				empty.className = 'reservation-calendar__empty';
+				details.appendChild(empty);
+			}
+			empty.textContent = 'Selecciona un día para consultar las reservas.';
+			var createLink = details.querySelector('.reservation-calendar__create');
+			if (createLink) createLink.remove();
+		});
+	}
+
 	initAvailabilityDateSubmit();
 	initResourceSelection();
+	initCalendarSelectionDeselect();
 	initReservationList();
 }());
