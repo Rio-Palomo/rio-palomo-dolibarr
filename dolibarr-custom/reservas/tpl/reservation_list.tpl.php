@@ -6,7 +6,7 @@
 	print '</div></header>';
 	print '<section class="reservation-export-toolbar" aria-label="Exportar reservas">';
 	print '<a class="reservas-primary-action reservation-export-toolbar__button" href="'.dol_escape_htmltag($exportUrl.'?period=all').'">'.$langs->trans('ExportAllReservations').'</a>';
-	print '<form class="reservation-export-toolbar__group" method="GET" action="'.dol_escape_htmltag($exportUrl).'"><label>Desde<input type="date" name="date_from" required></label><label>Hasta<input type="date" name="date_to" required></label><button class="reservas-primary-action reservation-export-toolbar__button" type="submit" name="period" value="range">'.$langs->trans('ExportReservationsByRange').'</button></form>';
+	print '<form id="reservation-export-range-form" class="reservation-export-toolbar__group" method="GET" action="'.dol_escape_htmltag($exportUrl).'"><label>Desde<input id="reservation-export-date-from" type="date" name="date_from" required></label><label>Hasta<input id="reservation-export-date-to" type="date" name="date_to" required></label><button class="reservas-primary-action reservation-export-toolbar__button" type="submit" name="period" value="range">'.$langs->trans('ExportReservationsByRange').'</button></form>';
 	print '</section>';
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-estimate.css', 1).'?v=20261119-redesign-16">';
 	$ascendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=ASC';

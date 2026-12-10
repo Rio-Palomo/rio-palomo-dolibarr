@@ -184,6 +184,35 @@
 		window.setInterval(refreshReservationStatuses, 10000);
 	}
 
+	function initExportDateRangeValidation() {
+		var form = document.getElementById('reservation-export-range-form');
+		var dateFrom = document.getElementById('reservation-export-date-from');
+		var dateTo = document.getElementById('reservation-export-date-to');
+		if (!form || !dateFrom || !dateTo) return;
+
+		function updateDateLimits() {
+			dateTo.min = dateFrom.value || '';
+			dateFrom.max = dateTo.value || '';
+			var invalidRange = dateFrom.value && dateTo.value && dateFrom.value > dateTo.value;
+			var message = invalidRange ? 'La fecha “Hasta” debe ser igual o posterior a “Desde”.' : '';
+			dateFrom.setCustomValidity(message);
+			dateTo.setCustomValidity(message);
+		}
+
+		dateFrom.addEventListener('input', updateDateLimits);
+		dateFrom.addEventListener('change', updateDateLimits);
+		dateTo.addEventListener('input', updateDateLimits);
+		dateTo.addEventListener('change', updateDateLimits);
+		form.addEventListener('submit', function (event) {
+			updateDateLimits();
+			if (!form.checkValidity()) {
+				event.preventDefault();
+				form.reportValidity();
+			}
+		});
+		updateDateLimits();
+	}
+
 	function initCalendarSelectionDeselect() {
 		var calendar = document.querySelector('.reservation-calendar');
 		if (!calendar) return;
@@ -219,6 +248,7 @@
 
 	initAvailabilityDateSubmit();
 	initResourceSelection();
+	initExportDateRangeValidation();
 	initCalendarSelectionDeselect();
 	initReservationList();
 }());
