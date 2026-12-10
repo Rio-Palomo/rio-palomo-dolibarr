@@ -25,6 +25,9 @@
 	$offset = ((int)$calendarMonth->format('N')) - 1;
 	$calendarDays = (int)$calendarMonthEnd->format('j');
 	$selectedKey = $calendarDate->format('Y-m-d');
+	$createReservationEnd = clone $calendarDate;
+	$createReservationEnd->modify('+1 day');
+	$createReservationUrl = $_SERVER['PHP_SELF'].'?action=create&resource_category=cabina&check_in_date='.$selectedKey.'&check_out_date='.$createReservationEnd->format('Y-m-d').'&availability_search=1';
 	$todayKey = $todayDate;
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-calendar.css', 1).'?v=20261119-redesign-16">';
 	print '<section class="reservation-calendar"><header class="reservation-calendar__header"><div><span class="reservation-calendar__eyebrow">RESERVAS</span><h2>Calendario de espacios</h2><p>Elige un día para consultar qué espacios están reservados.</p></div><nav aria-label="Navegar por mes"><a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$previousMonth->format('Y-m-d')).'" aria-label="Mes anterior">‹</a><strong>'.dol_escape_htmltag($calendarMonthLabel).'</strong><a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$nextMonth->format('Y-m-d')).'" aria-label="Mes siguiente">›</a><a class="reservation-calendar__today" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$todayKey).'">Hoy</a></nav></header><div class="reservation-calendar__grid">';
@@ -41,6 +44,7 @@
 		print '</a>';
 	}
 	print '</div><div class="reservation-calendar__details"><h3>Espacios reservados el '.dol_print_date($calendarDate->getTimestamp(), 'day').'</h3>';
+	if ($user->hasRight('reservas', 'booking', 'write')) print '<a class="button reservation-calendar__create" href="'.dol_escape_htmltag($createReservationUrl).'">Crear reserva para este día</a>';
 	if (!empty($bookingsByDay[$selectedKey])) {
 		print '<div class="reservation-calendar__bookings">';
 		foreach ($bookingsByDay[$selectedKey] as $booking) print '<article data-reservation-id="'.(int)$booking['id'].'" class="reservation-calendar__booking--'.dol_escape_htmltag($booking['status']).'"><strong>'.dol_escape_htmltag($booking['space_name']).' · #'.(int)$booking['id'].'</strong><span>'.dol_escape_htmltag($booking['customer']).'</span><small>'.($booking['resource_type'] === 'rancho' ? 'Todo el día' : dol_print_date($db->jdate($booking['check_in']), 'dayhour').' – '.dol_print_date($db->jdate($booking['check_out']), 'dayhour')).'</small><em>'.$langs->trans($labels[$booking['status']] ?? 'ReservationStatusPending').'</em></article>';
