@@ -1,5 +1,8 @@
 # Gestión de reservas
 Reservations = Reservas
+ExportReservationsExcel = Exportar datos a Excel
+ExportAllReservations = Exportar todo
+ExportReservationsByRange = Exportar por rango
 NewReservation = Nueva reserva
 ReservationRequiredFields = Selecciona un cliente y una cabina, e indica fechas válidas. La salida debe ser posterior a la entrada.
 ReservationInvalidCustomerOrCabin = El cliente o la cabina seleccionados no son válidos.
