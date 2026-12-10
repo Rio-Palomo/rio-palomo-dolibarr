@@ -95,6 +95,11 @@
 .reservation-calendar__booking--in_progress { border-left-color: #f28a45 !important; }
 .reservation-calendar__booking--completed { border-left-color: #6098e8 !important; }
 .reservation-calendar__empty { margin: 0; color: #718096; }
+.reservation-export-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: -8px 0 22px; }
+.reservation-export-toolbar__group { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0; }
+.reservation-export-toolbar__group label { display: flex; flex-direction: column; gap: 4px; margin: 0; color: #526a5e; font-size: .82rem; font-weight: 650; }
+.reservation-export-toolbar__group input { box-sizing: border-box; min-height: 38px; padding: 6px 9px; border: 1px solid #dce7df; border-radius: 9px; background: #fff; }
+.reservation-export-toolbar .reservation-export-toolbar__button { appearance: none; margin: 0; font-family: inherit; cursor: pointer; }
 .reservation-list-shell { overflow-x: auto; margin: 12px 0 30px; border: 1px solid #e5ece7; border-radius: 16px; background: #fff; box-shadow: 0 9px 28px rgba(29, 57, 43, .06); }
 .reservation-list { min-width: 1080px; border-collapse: separate !important; border-spacing: 0 !important; }
 .reservation-list.noborder tr.liste_titre th { padding: 13px 12px; border-bottom: 1px solid #e6eee8; background: #f5f9f6; color: #526a5e; font-size: 11px; letter-spacing: .045em; text-transform: uppercase; white-space: nowrap; }

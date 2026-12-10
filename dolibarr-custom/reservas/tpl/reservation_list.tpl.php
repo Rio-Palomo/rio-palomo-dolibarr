@@ -1,8 +1,13 @@
 <?php
+	$exportUrl = dol_buildpath('/reservas/reservations_export.php', 1);
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-ui.css', 1).'?v=20261119-redesign-16">';
 	print '<header class="reservas-hero"><div class="reservas-hero__copy"><span class="reservas-hero__eyebrow"><i></i> RÍO PALOMO <span>·</span> ESPACIOS</span><h1>Reservas</h1><p>Administra disponibilidad y mantén cada estancia en orden.</p></div><div class="reservas-hero__actions">';
 	if ($user->hasRight('reservas','booking','write')) print '<a class="reservas-primary-action" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=create"><span aria-hidden="true">＋</span> '.$langs->trans('NewReservation').'</a>';
 	print '</div></header>';
+	print '<section class="reservation-export-toolbar" aria-label="Exportar reservas">';
+	print '<a class="reservas-primary-action reservation-export-toolbar__button" href="'.dol_escape_htmltag($exportUrl.'?period=all').'">'.$langs->trans('ExportAllReservations').'</a>';
+	print '<form id="reservation-export-range-form" class="reservation-export-toolbar__group" method="GET" action="'.dol_escape_htmltag($exportUrl).'"><label>Desde<input id="reservation-export-date-from" type="date" name="date_from" required></label><label>Hasta<input id="reservation-export-date-to" type="date" name="date_to" required></label><button class="reservas-primary-action reservation-export-toolbar__button" type="submit" name="period" value="range">'.$langs->trans('ExportReservationsByRange').'</button></form>';
+	print '</section>';
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-estimate.css', 1).'?v=20261119-redesign-16">';
 	$ascendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=ASC';
 	$descendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=DESC';
@@ -29,7 +34,7 @@
 	$createReservationEnd->modify('+1 day');
 	$createReservationUrl = $_SERVER['PHP_SELF'].'?action=create&resource_category=cabina&check_in_date='.$selectedKey.'&check_out_date='.$createReservationEnd->format('Y-m-d').'&availability_search=1';
 	$todayKey = $todayDate;
-	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-calendar.css', 1).'?v=20261119-redesign-16">';
+	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-calendar.css', 1).'?v=20261210-export-primary-finish">';
 	print '<section class="reservation-calendar"><header class="reservation-calendar__header"><div><span class="reservation-calendar__eyebrow">RESERVAS</span><h2>Calendario de espacios</h2><p>Elige un día para consultar qué espacios están reservados.</p></div><nav aria-label="Navegar por mes"><a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$previousMonth->format('Y-m-d')).'" aria-label="Mes anterior">‹</a><strong>'.dol_escape_htmltag($calendarMonthLabel).'</strong><a class="button" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$nextMonth->format('Y-m-d')).'" aria-label="Mes siguiente">›</a><a class="reservation-calendar__today" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?calendar_date='.$todayKey).'">Hoy</a></nav></header><div class="reservation-calendar__grid">';
 	foreach ($weekdays as $weekday) print '<div class="reservation-calendar__weekday">'.$weekday.'</div>';
 	for ($blank=0; $blank<$offset; $blank++) print '<div class="reservation-calendar__blank" aria-hidden="true"></div>';
