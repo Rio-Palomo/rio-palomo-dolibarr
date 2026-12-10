@@ -89,10 +89,11 @@
 		var sort = document.getElementById('reservation-sort-select');
 		if (!input || !table || !sort) return;
 
-		var rows = Array.prototype.slice.call(table.querySelectorAll('tr.oddeven'));
 		function filterRows() {
 			var term = input.value.trim().toLocaleLowerCase();
-			rows.forEach(function (row) {
+			var currentTable = document.querySelector('.reservation-list-shell');
+			if (!currentTable) return;
+			currentTable.querySelectorAll('tr.oddeven').forEach(function (row) {
 				row.hidden = term !== '' && row.textContent.toLocaleLowerCase().indexOf(term) === -1;
 			});
 		}
@@ -106,6 +107,69 @@
 			window.location.href = url.toString();
 		});
 		filterRows();
+
+		function refreshReservationStatuses() {
+			if (document.hidden) return;
+			if (!document.querySelector('.reservation-row[data-reservation-id]')) return;
+			if (refreshingStatuses) return;
+			refreshingStatuses = true;
+
+			fetch(window.location.href, { credentials: 'same-origin', cache: 'no-store' })
+				.then(function (response) {
+					return response.ok ? response.text() : '';
+				})
+				.then(function (html) {
+					if (!html) return;
+					var refreshedDocument = new DOMParser().parseFromString(html, 'text/html');
+					refreshedDocument.querySelectorAll('.reservation-row[data-reservation-id]').forEach(function (refreshedRow) {
+						var id = refreshedRow.getAttribute('data-reservation-id');
+						var currentRow = document.querySelector('.reservation-row[data-reservation-id="' + id + '"]');
+						if (!currentRow) return;
+
+						var refreshedStatusClass = Array.prototype.find.call(refreshedRow.classList, function (name) {
+							return name.indexOf('reservation-row--') === 0;
+						});
+						var currentStatusClass = Array.prototype.find.call(currentRow.classList, function (name) {
+							return name.indexOf('reservation-row--') === 0;
+						});
+						if (!refreshedStatusClass || refreshedStatusClass === currentStatusClass) return;
+					Array.prototype.slice.call(currentRow.classList).forEach(function (name) {
+						if (name.indexOf('reservation-row--') === 0) currentRow.classList.remove(name);
+					});
+					currentRow.classList.add(refreshedStatusClass);
+
+					var currentMarker = currentRow.querySelector('.reservation-row__marker');
+					var refreshedMarker = refreshedRow.querySelector('.reservation-row__marker');
+					if (currentMarker && refreshedMarker) currentMarker.replaceWith(refreshedMarker);
+
+					var currentStatusCell = currentRow.querySelector('.reservation-status-cell');
+					var refreshedStatusCell = refreshedRow.querySelector('.reservation-status-cell');
+					if (currentStatusCell && refreshedStatusCell && currentStatusCell.innerHTML !== refreshedStatusCell.innerHTML) currentStatusCell.replaceWith(refreshedStatusCell);
+					updateCalendarStatus(refreshedDocument, id);
+				});
+				})
+				.catch(function () {})
+				.then(function () { refreshingStatuses = false; });
+		}
+
+		var refreshingStatuses = false;
+		function updateCalendarStatus(refreshedDocument, id) {
+			var currentCard = document.querySelector('.reservation-calendar [data-reservation-id="' + id + '"]');
+			var refreshedCard = refreshedDocument.querySelector('.reservation-calendar [data-reservation-id="' + id + '"]');
+			if (!currentCard || !refreshedCard) return;
+
+			Array.prototype.slice.call(currentCard.classList).forEach(function (name) {
+				if (name.indexOf('reservation-calendar__booking--') === 0) currentCard.classList.remove(name);
+			});
+			Array.prototype.slice.call(refreshedCard.classList).forEach(function (name) {
+				if (name.indexOf('reservation-calendar__booking--') === 0) currentCard.classList.add(name);
+			});
+			var currentLabel = currentCard.querySelector('em');
+			var refreshedLabel = refreshedCard.querySelector('em');
+			if (currentLabel && refreshedLabel) currentLabel.textContent = refreshedLabel.textContent;
+		}
+
+		window.setInterval(refreshReservationStatuses, 10000);
 	}
 
 	initAvailabilityDateSubmit();
