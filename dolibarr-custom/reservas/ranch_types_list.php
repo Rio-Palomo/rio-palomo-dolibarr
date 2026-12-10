@@ -20,13 +20,19 @@ if (in_array($action, array('add', 'update', 'delete'), true)) {
 	if (empty($_SESSION['newtoken']) || GETPOST('token', 'alphanohtml') !== $_SESSION['newtoken']) accessforbidden();
 	if ($action === 'delete') {
 		if (!$user->hasRight('reservas', 'booking', 'delete')) accessforbidden();
-		$deleted = $repository->deleteIfUnused($id);
-		if (!$deleted['success']) {
-			if ($deleted['in_use_or_missing']) setEventMessages($langs->trans('RanchTypeInUseOrMissing'), null, 'errors');
-			else setEventMessages($repository->getLastError(), null, 'errors');
-		} else {
+		$assigned = $repository->getAssignedRanchInfo($id);
+		if ($assigned === null) {
+			setEventMessages($repository->getLastError(), null, 'errors');
+		} elseif ($assigned['count'] > 0) {
+			$spaceName = 'Rancho '.(int) $assigned['number'];
+			if ($assigned['count'] > 1) $spaceName .= ' y otros '.((int) $assigned['count'] - 1).' ranchos';
+			setEventMessages($langs->trans('RanchTypeAssignedTo').' '. $spaceName.'.', null, 'errors');
+		} elseif ($repository->setActive($id, false)) {
+			setEventMessages($langs->trans('RanchTypeDeactivated'), null, 'mesgs');
 			header('Location: '.$_SERVER['PHP_SELF']);
 			exit;
+		} else {
+			setEventMessages($repository->getLastError(), null, 'errors');
 		}
 	} else {
 		if (!$user->hasRight('reservas', 'booking', 'write')) accessforbidden();
@@ -58,5 +64,6 @@ print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-u
 print '<div class="reservas-app reservas-app--admin"><header class="reservas-hero reservas-hero--compact"><div class="reservas-hero__copy"><a class="reservas-back-link" href="'.DOL_URL_ROOT.'/custom/reservas/spaces_list.php"><span aria-hidden="true">←</span> '.$langs->trans('Spaces').'</a><span class="reservas-hero__eyebrow"><i></i> RÍO PALOMO <span>·</span> RANCHOS</span><h1>'.($isForm ? ($action === 'edit' ? 'Editar tipo de rancho' : 'Nuevo tipo de rancho') : $langs->trans('RanchTypes')).'</h1><p>Configura las capacidades y tarifas que definen tus ranchos.</p></div></header>';
 require __DIR__.'/tpl/ranch_types_list.tpl.php';
 print '</div>';
+reservasPrintAjaxNavigation();
 llxFooter();
 $db->close();

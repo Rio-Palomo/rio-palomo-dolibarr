@@ -16,7 +16,7 @@ if ($isForm) {
 	foreach ($types as $cabinType) {
 		print '<tr class="oddeven"><td>'.dol_escape_htmltag($cabinType->type).'</td><td class="right">'.reservasPrice($cabinType->price_per_night).'</td><td>'.(int) $cabinType->capacity.'</td><td>'.yn($cabinType->includes_breakfast).'</td><td class="right">'.reservasPrice($cabinType->breakfast_price).'</td><td class="right">'.reservasPrice((float) $cabinType->price_per_night + (float) $cabinType->breakfast_price).'</td><td class="right"><div class="cabin-type-row-actions">';
 		if ($user->hasRight('reservas', 'booking', 'write')) print '<a href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=edit&id='.(int) $cabinType->rowid.'">'.$langs->trans('Edit').'</a> ';
-		if ($user->hasRight('reservas', 'booking', 'delete')) print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.(int) $cabinType->rowid.'"><button class="button" onclick="return confirm(\''.dol_escape_js($langs->trans('ConfirmDeleteCabinType')).'\')">'.$langs->trans('Delete').'</button></form>';
+		if ($user->hasRight('reservas', 'booking', 'delete')) print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.(int) $cabinType->rowid.'"><button class="button">'.$langs->trans('Delete').'</button></form>';
 		print '</div></td></tr>';
 	}
 	print '</table></div>';

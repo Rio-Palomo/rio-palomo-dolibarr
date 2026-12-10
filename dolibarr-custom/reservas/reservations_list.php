@@ -158,5 +158,6 @@ if ($isForm) {
 }
 print '</div>';
 print '<script defer src="'.dol_buildpath('/reservas/js/reservation-page.js', 1).'?v=20261210-export-date-validation"></script>';
+reservasPrintAjaxNavigation();
 llxFooter();
 $db->close();

@@ -71,6 +71,12 @@ function reservasPrice($amount)
 	return price($amount, 0, $langs, 1, -1, -1, 'CRC');
 }
 
+/** Print the shared partial-navigation script for the Reservas module. */
+function reservasPrintAjaxNavigation()
+{
+	print '<script defer src="'.dol_buildpath('/reservas/js/reservas-ajax.js', 1).'?v=20261210-partial-navigation-3"></script>';
+}
+
 /**
  * Calculate the charge, breakfast and discounts for a reservation.
  *
