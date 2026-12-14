@@ -22,13 +22,20 @@ if (in_array($action, array('add', 'update', 'delete'), true)) {
 	if (empty($_SESSION['newtoken']) || GETPOST('token', 'alphanohtml') !== $_SESSION['newtoken']) accessforbidden();
 	if ($action === 'delete') {
 		if (!$user->hasRight('reservas', 'booking', 'delete')) accessforbidden();
-		$deleted = $repository->deleteIfUnused($id);
-		if (!$deleted['success']) {
-			if ($deleted['in_use_or_missing']) setEventMessages($langs->trans('CabinTypeInUseOrMissing'), null, 'errors');
-			else setEventMessages($repository->getLastError(), null, 'errors');
-		} else {
+		$assigned = $repository->getAssignedCabinInfo($id);
+		if ($assigned === null) {
+			setEventMessages($repository->getLastError(), null, 'errors');
+		} elseif ($assigned['count'] > 0) {
+			$spaceName = 'Cabina '.(int) $assigned['number'];
+			if (trim($assigned['name']) !== '') $spaceName .= ' ('.dol_escape_htmltag($assigned['name']).')';
+			if ($assigned['count'] > 1) $spaceName .= ' y otras '.((int) $assigned['count'] - 1).' cabinas';
+			setEventMessages($langs->trans('CabinTypeAssignedTo').' '. $spaceName.'.', null, 'errors');
+		} elseif ($repository->setActive($id, false)) {
+			setEventMessages($langs->trans('CabinTypeDeactivated'), null, 'mesgs');
 			header('Location: '.$_SERVER['PHP_SELF']);
 			exit;
+		} else {
+			setEventMessages($repository->getLastError(), null, 'errors');
 		}
 	} else {
 		if (!$user->hasRight('reservas', 'booking', 'write')) accessforbidden();
@@ -60,5 +67,6 @@ print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-u
 print '<div class="reservas-app reservas-app--admin"><header class="reservas-hero reservas-hero--compact"><div class="reservas-hero__copy"><a class="reservas-back-link" href="'.DOL_URL_ROOT.'/custom/reservas/cabins_list.php"><span aria-hidden="true">←</span> Cabinas</a><span class="reservas-hero__eyebrow"><i></i> RÍO PALOMO <span>·</span> ESPACIOS</span><h1>'.($isForm ? ($action === 'edit' ? 'Editar tipo de cabina' : 'Nuevo tipo de cabina') : $langs->trans('CabinTypes')).'</h1><p>Define capacidad, tarifas y servicio de desayuno para las cabinas.</p></div></header>';
 require __DIR__.'/tpl/cabin_types_list.tpl.php';
 print '</div>';
+reservasPrintAjaxNavigation();
 llxFooter();
 $db->close();

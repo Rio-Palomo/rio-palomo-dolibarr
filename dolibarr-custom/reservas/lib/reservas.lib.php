@@ -71,6 +71,12 @@ function reservasPrice($amount)
 	return price($amount, 0, $langs, 1, -1, -1, 'CRC');
 }
 
+/** Print the shared partial-navigation script for the Reservas module. */
+function reservasPrintAjaxNavigation()
+{
+	print '<script defer src="'.dol_buildpath('/reservas/js/reservas-ajax.js', 1).'?v=20261210-partial-navigation-3"></script>';
+}
+
 /**
  * Calculate the charge, breakfast and discounts for a reservation.
  *
@@ -83,8 +89,6 @@ function reservasPrice($amount)
  * @param float $resourcePrice Price for the resource
  * @param bool $includeBreakfast Whether breakfast was selected
  * @param float $includedBreakfastPrice Resource's included-breakfast price
- * @param string $customBreakfastPrice User-entered breakfast price
- * @param bool $resourceIncludesBreakfast Whether breakfast is included
  * @param bool $dayPass Whether this is a day pass
  * @param bool $disableDiscount Whether discounts were overridden
  * @param int $discountMinNights Minimum nights for stay discount
@@ -93,7 +97,7 @@ function reservasPrice($amount)
  * @param float $weekdayDiscountPercent Weekday discount percentage
  * @return array{days:int,chargeNights:int,breakfast:int,breakfastRate:float,breakfastAmount:float,grossTotal:float,discountAmount:float,total:float,error:string}
  */
-function reservasCalculatePricing($resourceType, $start, $end, $resourcePrice, $includeBreakfast, $includedBreakfastPrice, $customBreakfastPrice, $resourceIncludesBreakfast, $dayPass, $disableDiscount, $discountMinNights, $discountPercent, $discountDays, $weekdayDiscountPercent)
+function reservasCalculatePricing($resourceType, $start, $end, $resourcePrice, $includeBreakfast, $breakfastPrice, $dayPass, $disableDiscount, $discountMinNights, $discountPercent, $discountDays, $weekdayDiscountPercent)
 {
 	$startDay = clone $start;
 	$endDay = clone $end;
@@ -107,12 +111,7 @@ function reservasCalculatePricing($resourceType, $start, $end, $resourcePrice, $
 	$error = '';
 
 	if ($breakfastOption) {
-		if ($resourceIncludesBreakfast) {
-			$breakfastRate = (float) $includedBreakfastPrice;
-		} else {
-			$breakfastRate = price2num($customBreakfastPrice);
-			if ($customBreakfastPrice === '' || $breakfastRate < 0) $error = 'BreakfastPriceRequired';
-		}
+		$breakfastRate = (float) $breakfastPrice;
 	}
 
 	$breakfastAmount = $breakfastOption ? (float) $breakfastRate * $chargeNights : 0;

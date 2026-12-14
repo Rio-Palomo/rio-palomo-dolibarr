@@ -23,7 +23,7 @@ if ($isForm) {
 	print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-estimate.css', 1).'?v=20261119-redesign-16">';
 	$ascendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=ASC';
 	$descendingUrl = $_SERVER['PHP_SELF'].'?sort_by='.urlencode($sortBy).'&sort_direction=DESC';
-	print '<form method="GET" class="reservation-sortbar" id="space-sort"><label class="reservation-sortbar__label" for="space-sort-select">Ordenar por</label><select class="flat reservation-sortbar__select" id="space-sort-select" name="sort_by" onchange="this.form.submit()"><option value="type"'.($sortBy === 'type' ? ' selected' : '').'>Tipo</option><option value="price"'.($sortBy === 'price' ? ' selected' : '').'>'.$langs->trans('SpacePrice').'</option><option value="number"'.($sortBy === 'number' ? ' selected' : '').'>Numero</option></select><input type="hidden" name="sort_direction" value="'.$sortDirection.'"><span class="reservation-sortbar__arrows"><a class="reservation-sortbar__direction'.($sortDirection === 'ASC' ? ' is-active' : '').'" href="'.dol_escape_htmltag($ascendingUrl).'" title="Ascendente" aria-label="Orden ascendente">↑</a><a class="reservation-sortbar__direction'.($sortDirection === 'DESC' ? ' is-active' : '').'" href="'.dol_escape_htmltag($descendingUrl).'" title="Descendente" aria-label="Orden descendente">↓</a></span><a class="reservation-sortbar__reset" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">Limpiar orden</a></form>';
+	print '<form method="GET" class="reservation-sortbar" id="space-sort"><label class="reservation-sortbar__label" for="space-sort-select">Ordenar por</label><select class="flat reservation-sortbar__select" id="space-sort-select" name="sort_by" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()"><option value="type"'.($sortBy === 'type' ? ' selected' : '').'>Tipo</option><option value="price"'.($sortBy === 'price' ? ' selected' : '').'>'.$langs->trans('SpacePrice').'</option><option value="number"'.($sortBy === 'number' ? ' selected' : '').'>Numero</option></select><input type="hidden" name="sort_direction" value="'.$sortDirection.'"><span class="reservation-sortbar__arrows"><a class="reservation-sortbar__direction'.($sortDirection === 'ASC' ? ' is-active' : '').'" href="'.dol_escape_htmltag($ascendingUrl).'" title="Ascendente" aria-label="Orden ascendente">↑</a><a class="reservation-sortbar__direction'.($sortDirection === 'DESC' ? ' is-active' : '').'" href="'.dol_escape_htmltag($descendingUrl).'" title="Descendente" aria-label="Orden descendente">↓</a></span><a class="reservation-sortbar__reset" href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'">Limpiar orden</a></form>';
 	print '<div class="reservation-admin-list-shell" role="region" aria-label="Lista de ranchos y salón" tabindex="0"><table class="noborder centpercent"><tr class="liste_titre"><th>Tipo</th><th>Numero</th><th>'.$langs->trans('Capacity').'</th><th class="right">'.$langs->trans('SpacePrice').'</th><th>Incluye parrilla</th><th></th></tr>';
 	foreach ($ranches as $ranch) {
 		$typeLabel = $langs->trans($ranch->type);
@@ -31,9 +31,9 @@ if ($isForm) {
 		print '<tr class="oddeven"><td>'.dol_escape_htmltag($typeLabel).'</td><td>'.(int) $ranch->number.'</td><td>'.(int) $ranch->capacity.'</td><td class="right">'.reservasPrice($ranch->price).'</td><td>'.yn($ranch->includes_grill).'</td><td class="right">';
 		if ($user->hasRight('reservas', 'booking', 'write')) print '<a href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=edit&category=rancho&id='.(int) $ranch->rowid.'">'.$langs->trans('Edit').'</a> ';
 		if ($user->hasRight('reservas', 'booking', 'delete')) {
-			$deleteSpaceId = $ranch->rowid;
-			$deleteSpaceCategory = 'rancho';
-			require __DIR__.'/space_delete_form.tpl.php';
+			$ranchAction = 'deactivate_ranch';
+			$ranchActionLabel = 'Eliminar';
+			print '<form class="inline-block reservation-ranch-toggle" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="'.$ranchAction.'"><input type="hidden" name="category" value="rancho"><input type="hidden" name="id" value="'.(int) $ranch->rowid.'"><button class="button" type="submit">'.$ranchActionLabel.'</button></form>';
 		}
 		print '</td></tr>';
 	}

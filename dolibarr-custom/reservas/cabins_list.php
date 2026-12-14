@@ -34,13 +34,21 @@ if (in_array($action, array('add', 'update'), true)) {
 			setEventMessages($repository->getLastError(), null, 'errors');
 		}
 	}
-} elseif ($action === 'delete') {
+} elseif (in_array($action, array('deactivate_cabin', 'activate_cabin'), true)) {
 	if (!$user->hasRight('reservas', 'booking', 'delete')) accessforbidden();
 	if (empty($_SESSION['newtoken']) || GETPOST('token', 'alphanohtml') !== $_SESSION['newtoken']) accessforbidden();
-	if (!$repository->delete($id)) setEventMessages($repository->getLastError(), null, 'errors');
-	else {
+	$activating = $action === 'activate_cabin';
+	$inProgress = $activating ? false : $repository->cabinHasInProgressBooking($id);
+	if ($inProgress === null) {
+		setEventMessages($repository->getLastError(), null, 'errors');
+	} elseif ($inProgress) {
+		setEventMessages($langs->trans('SpaceHasInProgressBooking'), null, 'errors');
+	} elseif ($repository->setActive($id, $activating)) {
+		setEventMessages($langs->trans($activating ? 'CabinReactivated' : 'CabinDeactivated'), null, 'mesgs');
 		header('Location: '.$_SERVER['PHP_SELF']);
 		exit;
+	} else {
+		setEventMessages($repository->getLastError(), null, 'errors');
 	}
 }
 
@@ -65,5 +73,6 @@ print '<link rel="stylesheet" href="'.dol_buildpath('/reservas/css/reservation-u
 print '<div class="reservas-app reservas-app--admin"><header class="reservas-hero reservas-hero--compact"><div class="reservas-hero__copy"><a class="reservas-back-link" href="'.DOL_URL_ROOT.'/custom/reservas/reservations_list.php"><span aria-hidden="true">←</span> Reservas</a><span class="reservas-hero__eyebrow"><i></i> RÍO PALOMO <span>·</span> ESPACIOS</span><h1>'.($isForm ? ($action === 'edit' ? 'Editar cabina' : 'Nueva cabina') : $langs->trans('Cabins')).'</h1><p>Administra las cabinas y consulta su valor por noche.</p></div></header>';
 require __DIR__.'/tpl/cabins_list.tpl.php';
 print '</div>';
+reservasPrintAjaxNavigation();
 llxFooter();
 $db->close();

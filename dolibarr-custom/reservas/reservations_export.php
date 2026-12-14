@@ -152,7 +152,7 @@ while ($row = $db->fetch_object($result)) {
 }
 
 $cabinRows = array(array('ID', 'Número', 'Nombre', 'Tipo', 'Capacidad', 'Precio por noche', 'Desayuno incluido', 'Precio del desayuno'));
-$sql = "SELECT c.rowid,c.number,c.name,t.type,t.capacity,t.price_per_night,t.includes_breakfast,t.breakfast_price FROM ".$prefix."cabinas_cabin c LEFT JOIN ".$prefix."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.entity=".$entity." ORDER BY c.number";
+$sql = "SELECT c.rowid,c.number,c.name,t.type,t.capacity,t.price_per_night,t.includes_breakfast,t.breakfast_price FROM ".$prefix."cabinas_cabin c INNER JOIN ".$prefix."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.entity=".$entity." AND c.active=1 AND t.active=1 ORDER BY c.number";
 $result = $db->query($sql);
 if (!$result) {
 	dol_syslog(__FILE__.': failed to export cabins: '.$db->lasterror(), LOG_ERR);
@@ -163,8 +163,8 @@ while ($row = $db->fetch_object($result)) {
 	$cabinRows[] = array((int) $row->rowid, (int) $row->number, $row->name, $row->type, (int) $row->capacity, (float) $row->price_per_night, (int) $row->includes_breakfast ? 'Sí' : 'No', (float) $row->breakfast_price);
 }
 
-$ranchRows = array(array('ID', 'Número', 'Tipo', 'Capacidad', 'Precio', 'Parrilla incluida', 'Activo'));
-$sql = "SELECT r.rowid,r.number,r.includes_grill,r.active,t.type,t.capacity,t.price FROM ".$prefix."reservas_ranch r LEFT JOIN ".$prefix."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.entity=".$entity." ORDER BY r.number";
+$ranchRows = array(array('ID', 'Número', 'Tipo', 'Capacidad', 'Precio', 'Parrilla incluida'));
+$sql = "SELECT r.rowid,r.number,r.includes_grill,t.type,t.capacity,t.price FROM ".$prefix."reservas_ranch r INNER JOIN ".$prefix."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.entity=".$entity." AND r.active=1 AND t.active=1 ORDER BY r.number";
 $result = $db->query($sql);
 if (!$result) {
 	dol_syslog(__FILE__.': failed to export ranches: '.$db->lasterror(), LOG_ERR);
@@ -172,7 +172,7 @@ if (!$result) {
 	exit('No se pudieron leer los ranchos.');
 }
 while ($row = $db->fetch_object($result)) {
-	$ranchRows[] = array((int) $row->rowid, (int) $row->number, $row->type, (int) $row->capacity, (float) $row->price, (int) $row->includes_grill ? 'Sí' : 'No', (int) $row->active ? 'Sí' : 'No');
+	$ranchRows[] = array((int) $row->rowid, (int) $row->number, $row->type, (int) $row->capacity, (float) $row->price, (int) $row->includes_grill ? 'Sí' : 'No');
 }
 
 if (!class_exists('ZipArchive')) {

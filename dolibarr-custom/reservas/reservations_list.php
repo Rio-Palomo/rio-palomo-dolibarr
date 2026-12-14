@@ -12,7 +12,7 @@ $token = newToken();
 $statuses = array('pending', 'confirmed', 'in_progress', 'completed');
 $bookingRepository = new ReservasBookingRepository($db, $conf->entity);
 $labels = array('pending'=>'ReservationStatusPending', 'confirmed'=>'ReservationStatusConfirmed', 'in_progress'=>'ReservationStatusInProgress', 'completed'=>'ReservationStatusCompleted', 'cancelled'=>'ReservationStatusCompleted', 'no_show'=>'ReservationStatusCompleted');
-$f = array('fk_soc'=>GETPOSTINT('fk_soc'), 'resource_type'=>GETPOST('resource_type', 'aZ09'), 'fk_space'=>GETPOSTINT('fk_space'), 'check_in'=>GETPOST('check_in', 'alphanohtml'), 'check_out'=>GETPOST('check_out', 'alphanohtml'), 'include_breakfast'=>GETPOSTINT('include_breakfast'), 'breakfast_price'=>GETPOST('breakfast_price', 'alphanohtml'), 'disable_reservation_discount'=>GETPOSTINT('disable_reservation_discount'), 'status'=>GETPOST('status', 'aZ09') ?: 'pending');
+$f = array('fk_soc'=>GETPOSTINT('fk_soc'), 'resource_type'=>GETPOST('resource_type', 'aZ09'), 'fk_space'=>GETPOSTINT('fk_space'), 'check_in'=>GETPOST('check_in', 'alphanohtml'), 'check_out'=>GETPOST('check_out', 'alphanohtml'), 'include_breakfast'=>GETPOSTINT('include_breakfast'), 'disable_reservation_discount'=>GETPOSTINT('disable_reservation_discount'), 'status'=>GETPOST('status', 'aZ09') ?: 'pending');
 $resourceCategory = GETPOST('resource_category', 'aZ09');
 if (!in_array($resourceCategory, array('cabina', 'rancho', 'salon'), true)) $resourceCategory = in_array($f['resource_type'], array('cabina', 'rancho', 'salon'), true) ? $f['resource_type'] : 'cabina';
 $passType = GETPOST('pass_type', 'aZ09');
@@ -104,7 +104,7 @@ if (in_array($action, array('add', 'delete', 'update_status'), true)) {
 		if (!$errors) {
 			$activeDiscountDays = $f['resource_type'] === 'rancho' ? $ranchDiscountDays : $cabinDiscountDays;
 			$activeDiscountPercent = $f['resource_type'] === 'rancho' ? $ranchDiscountPercent : $cabinDiscountPercent;
-			$pricing = reservasCalculatePricing($f['resource_type'], $start, $end, (float) $resource->price, (bool) $f['include_breakfast'], (float) ($resource->breakfast_price ?? 0), $f['breakfast_price'], (bool) ($resource->includes_breakfast ?? 0), $dayPass, (bool) $f['disable_reservation_discount'], $discountMinNights, $discountPercent, $activeDiscountDays, $activeDiscountPercent);
+			$pricing = reservasCalculatePricing($f['resource_type'], $start, $end, (float) $resource->price, (bool) $f['include_breakfast'], (float) ($resource->breakfast_price ?? 0), $dayPass, (bool) $f['disable_reservation_discount'], $discountMinNights, $discountPercent, $activeDiscountDays, $activeDiscountPercent);
 			if ($pricing['error']) $errors[] = $langs->trans($pricing['error']);
 			$breakfast = $pricing['breakfast'];
 			$breakfastAmount = $pricing['breakfastAmount'];
@@ -158,5 +158,6 @@ if ($isForm) {
 }
 print '</div>';
 print '<script defer src="'.dol_buildpath('/reservas/js/reservation-page.js', 1).'?v=20261210-export-date-validation"></script>';
+reservasPrintAjaxNavigation();
 llxFooter();
 $db->close();

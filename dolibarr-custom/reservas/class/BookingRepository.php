@@ -17,9 +17,9 @@ class ReservasBookingRepository extends ReservasRepository
 	{
 		$resourceId = (int) $resourceId;
 		if ($resourceType === 'cabina') {
-			$sql = "SELECT c.rowid,c.number,t.type AS label,t.price_per_night AS price,t.includes_breakfast,t.breakfast_price FROM ".$this->db->prefix()."cabinas_cabin c INNER JOIN ".$this->db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.rowid=".$resourceId." AND c.entity=".$this->entity;
+			$sql = "SELECT c.rowid,c.number,t.type AS label,t.price_per_night AS price,t.includes_breakfast,t.breakfast_price FROM ".$this->db->prefix()."cabinas_cabin c INNER JOIN ".$this->db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.rowid=".$resourceId." AND c.active=1 AND t.active=1 AND c.entity=".$this->entity;
 		} elseif ($resourceType === 'rancho') {
-			$sql = "SELECT r.rowid,r.number,t.type AS label,t.price FROM ".$this->db->prefix()."reservas_ranch r INNER JOIN ".$this->db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.rowid=".$resourceId." AND r.active=1 AND r.entity=".$this->entity;
+			$sql = "SELECT r.rowid,r.number,t.type AS label,t.price FROM ".$this->db->prefix()."reservas_ranch r INNER JOIN ".$this->db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.rowid=".$resourceId." AND r.active=1 AND t.active=1 AND r.entity=".$this->entity;
 		} elseif ($resourceType === 'salon') {
 			$sql = "SELECT rowid,capacity,0 AS price FROM ".$this->db->prefix()."reservas_lounge WHERE rowid=".$resourceId." AND active=1 AND entity=".$this->entity;
 		} else {
@@ -39,9 +39,9 @@ class ReservasBookingRepository extends ReservasRepository
 	public function findResources($resourceType)
 	{
 		if ($resourceType === 'cabina') {
-			$sql = "SELECT c.rowid,c.number,t.type AS label,t.price_per_night AS price,t.includes_breakfast,t.breakfast_price FROM ".$this->db->prefix()."cabinas_cabin c INNER JOIN ".$this->db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.entity=".$this->entity." ORDER BY c.number";
+			$sql = "SELECT c.rowid,c.number,t.type AS label,t.price_per_night AS price,t.includes_breakfast,t.breakfast_price FROM ".$this->db->prefix()."cabinas_cabin c INNER JOIN ".$this->db->prefix()."cabinas_type t ON t.rowid=c.fk_type AND t.entity=c.entity WHERE c.active=1 AND t.active=1 AND c.entity=".$this->entity." ORDER BY c.number";
 		} elseif ($resourceType === 'rancho') {
-			$sql = "SELECT r.rowid,r.number,t.type AS label,t.price FROM ".$this->db->prefix()."reservas_ranch r INNER JOIN ".$this->db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.active=1 AND r.entity=".$this->entity." ORDER BY r.number";
+			$sql = "SELECT r.rowid,r.number,t.type AS label,t.price FROM ".$this->db->prefix()."reservas_ranch r INNER JOIN ".$this->db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.active=1 AND t.active=1 AND r.entity=".$this->entity." ORDER BY r.number";
 		} elseif ($resourceType === 'salon') {
 			$sql = "SELECT rowid,capacity,0 AS price FROM ".$this->db->prefix()."reservas_lounge WHERE active=1 AND entity=".$this->entity." ORDER BY rowid";
 		} else {

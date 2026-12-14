@@ -72,5 +72,6 @@ print '<div class="reservas-app reservas-app--admin"><header class="reservas-her
 require __DIR__.'/../tpl/admin_schedule.tpl.php';
 print '</div>';
 print dol_get_fiche_end();
+reservasPrintAjaxNavigation();
 llxFooter();
 $db->close();

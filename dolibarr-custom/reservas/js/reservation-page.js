@@ -45,6 +45,7 @@
 	}
 
 	function initResourceSelection() {
+		var app = document.querySelector('.reservas-app');
 		var choice = document.querySelector('[name="resource_choice"]');
 		var type = document.querySelector('[name="resource_type"]');
 		var space = document.querySelector('[name="fk_space"]');
@@ -79,7 +80,7 @@
 
 		category.addEventListener('change', filterResources);
 		choice.addEventListener('change', sync);
-		document.addEventListener('click', function (event) {
+		if (app) app.addEventListener('click', function (event) {
 			var button = event.target.closest('[data-space-value], [data-cabin-value]');
 			if (!button) return;
 			var value = button.getAttribute('data-space-value') || button.getAttribute('data-cabin-value');
@@ -116,12 +117,16 @@
 			var url = new URL(window.location.href);
 			url.searchParams.set('sort_by', sort.value);
 			url.searchParams.set('sort_direction', direction);
-			window.location.href = url.toString();
+			var app = document.querySelector('.reservas-app');
+			if (window.ReservasAjax && app) window.ReservasAjax.navigate(url.toString());
+			else window.location.href = url.toString();
 		});
 		filterRows();
 
 		function refreshReservationStatuses() {
 			if (document.hidden) return;
+			// Do not let the background GET race a reservation status/create POST.
+			if (window.__reservasMutationPending) return;
 			if (!document.querySelector('.reservation-row[data-reservation-id]')) return;
 			if (refreshingStatuses) return;
 			refreshingStatuses = true;
@@ -133,6 +138,14 @@
 				.then(function (html) {
 					if (!html) return;
 					var refreshedDocument = new DOMParser().parseFromString(html, 'text/html');
+					// Dolibarr rotates its CSRF token on requests. Keep the live forms
+					// in sync with the token returned by this status refresh.
+					var refreshedToken = refreshedDocument.querySelector('input[name="token"]');
+					if (refreshedToken) {
+						document.querySelectorAll('.reservas-app input[name="token"]').forEach(function (tokenInput) {
+							tokenInput.value = refreshedToken.value;
+						});
+					}
 					refreshedDocument.querySelectorAll('.reservation-row[data-reservation-id]').forEach(function (refreshedRow) {
 						var id = refreshedRow.getAttribute('data-reservation-id');
 						var currentRow = document.querySelector('.reservation-row[data-reservation-id="' + id + '"]');
@@ -181,7 +194,7 @@
 			if (currentLabel && refreshedLabel) currentLabel.textContent = refreshedLabel.textContent;
 		}
 
-		window.setInterval(refreshReservationStatuses, 10000);
+		if (!window.__reservasStatusTimer) window.__reservasStatusTimer = window.setInterval(refreshReservationStatuses, 10000);
 	}
 
 	function initExportDateRangeValidation() {
@@ -215,9 +228,10 @@
 
 	function initCalendarSelectionDeselect() {
 		var calendar = document.querySelector('.reservation-calendar');
-		if (!calendar) return;
+		var app = document.querySelector('.reservas-app');
+		if (!calendar || !app) return;
 
-		document.addEventListener('click', function (event) {
+		app.addEventListener('click', function (event) {
 			if (!event.target.closest || event.target.closest('.reservation-calendar__day, .reservation-calendar__create, a, button, input, select, textarea, form')) return;
 
 			var selectedDay = calendar.querySelector('.reservation-calendar__day.is-selected');
@@ -246,9 +260,12 @@
 		});
 	}
 
-	initAvailabilityDateSubmit();
-	initResourceSelection();
-	initExportDateRangeValidation();
-	initCalendarSelectionDeselect();
-	initReservationList();
+	window.ReservasReservationPageInit = function () {
+		initAvailabilityDateSubmit();
+		initResourceSelection();
+		initExportDateRangeValidation();
+		initCalendarSelectionDeselect();
+		initReservationList();
+	};
+	window.ReservasReservationPageInit();
 }());

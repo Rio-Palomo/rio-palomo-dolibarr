@@ -43,9 +43,12 @@ print load_fiche_titre($langs->trans($title), $linkback, 'title_setup');
 $head = reservasAdminPrepareHead();
 print dol_get_fiche_head($head, 'about', $langs->trans($title), 0, 'reservas@reservas');
 
+print '<div class="reservas-app reservas-app--admin">';
 $module = new modReservas($db);
 print $module->getDescLong();
+print '</div>';
 
 print dol_get_fiche_end();
+reservasPrintAjaxNavigation();
 llxFooter();
 $db->close();

@@ -11,7 +11,7 @@ if ($isForm) {
 	foreach ($types as $ranchType) {
 		print '<tr class="oddeven"><td>'.dol_escape_htmltag($ranchType->type).'</td><td>'.(int) $ranchType->capacity.'</td><td class="right">'.reservasPrice($ranchType->price).'</td><td class="right">';
 		if ($user->hasRight('reservas', 'booking', 'write')) print '<a href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?action=edit&id='.(int) $ranchType->rowid.'">'.$langs->trans('Edit').'</a> ';
-		if ($user->hasRight('reservas', 'booking', 'delete')) print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.(int) $ranchType->rowid.'"><button class="button" onclick="return confirm(\''.dol_escape_js($langs->trans('ConfirmDeleteRanchType')).'\')">'.$langs->trans('Delete').'</button></form>';
+		if ($user->hasRight('reservas', 'booking', 'delete')) print '<form class="inline-block" method="POST"><input type="hidden" name="token" value="'.$token.'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.(int) $ranchType->rowid.'"><button class="button">'.$langs->trans('Delete').'</button></form>';
 		print '</td></tr>';
 	}
 	print '</table></div>';

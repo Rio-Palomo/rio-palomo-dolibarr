@@ -10,7 +10,7 @@ class ReservasSpaceRepository extends ReservasRepository
 	{
 		$id = (int) $id;
 		if ($category === 'rancho') {
-			$sql = "SELECT rowid,number,fk_ranch_type,includes_grill FROM ".$this->db->prefix()."reservas_ranch WHERE rowid=".$id." AND entity=".$this->entity;
+			$sql = "SELECT r.rowid,r.number,r.fk_ranch_type,r.includes_grill FROM ".$this->db->prefix()."reservas_ranch r INNER JOIN ".$this->db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity AND t.active=1 WHERE r.rowid=".$id." AND r.active=1 AND r.entity=".$this->entity;
 		} elseif ($category === 'salon') {
 			$sql = "SELECT rowid,capacity FROM ".$this->db->prefix()."reservas_lounge WHERE rowid=".$id." AND entity=".$this->entity;
 		} else {
@@ -28,7 +28,7 @@ class ReservasSpaceRepository extends ReservasRepository
 
 	public function findRanchTypes()
 	{
-		$result = $this->db->query("SELECT rowid,type,capacity,price FROM ".$this->db->prefix()."reservas_ranch_type WHERE entity=".$this->entity." ORDER BY type,capacity,price");
+		$result = $this->db->query("SELECT rowid,type,capacity,price FROM ".$this->db->prefix()."reservas_ranch_type WHERE entity=".$this->entity." AND active=1 ORDER BY type,capacity,price");
 		$types = array();
 		if ($result) while ($row = $this->db->fetch_object($result)) $types[] = $row;
 		return $types;
@@ -39,7 +39,7 @@ class ReservasSpaceRepository extends ReservasRepository
 		$sortColumns = array('number' => 'r.number', 'type' => 't.type', 'price' => 't.price');
 		if (!isset($sortColumns[$sortBy])) $sortBy = 'number';
 		if (!in_array($sortDirection, array('ASC', 'DESC'), true)) $sortDirection = 'ASC';
-		$sql = "SELECT r.rowid,r.number,r.includes_grill,t.type,t.capacity,t.price FROM ".$this->db->prefix()."reservas_ranch r INNER JOIN ".$this->db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.entity=".$this->entity." AND r.active=1 ORDER BY ".$sortColumns[$sortBy].' '.$sortDirection;
+		$sql = "SELECT r.rowid,r.number,r.includes_grill,r.active,t.type,t.capacity,t.price FROM ".$this->db->prefix()."reservas_ranch r INNER JOIN ".$this->db->prefix()."reservas_ranch_type t ON t.rowid=r.fk_ranch_type AND t.entity=r.entity WHERE r.entity=".$this->entity." AND r.active=1 AND t.active=1 ORDER BY ".$sortColumns[$sortBy].' '.$sortDirection;
 		$result = $this->db->query($sql);
 		$ranches = array();
 		if ($result) while ($row = $this->db->fetch_object($result)) $ranches[] = $row;
@@ -58,11 +58,23 @@ class ReservasSpaceRepository extends ReservasRepository
 		return $result ? $this->db->num_rows($result) > 0 : null;
 	}
 
+	public function ranchHasInProgressBooking($id)
+	{
+		$result = $this->db->query("SELECT rowid FROM ".$this->db->prefix()."reservas_booking WHERE resource_type='rancho' AND fk_space=".(int) $id." AND entity=".$this->entity." AND status='in_progress' LIMIT 1");
+		return $result ? $this->db->num_rows($result) > 0 : null;
+	}
+
 	public function delete($category, $id)
 	{
-		$tables = array('rancho' => 'reservas_ranch', 'salon' => 'reservas_lounge');
+		$tables = array('salon' => 'reservas_lounge');
 		if (!isset($tables[$category])) return false;
 		return (bool) $this->db->query("DELETE FROM ".$this->db->prefix().$tables[$category]." WHERE rowid=".(int) $id." AND entity=".$this->entity);
+	}
+
+	/** Toggle a ranch without removing its booking history. */
+	public function setRanchActive($id, $active)
+	{
+		return (bool) $this->db->query("UPDATE ".$this->db->prefix()."reservas_ranch SET active=".($active ? 1 : 0)." WHERE rowid=".(int) $id." AND entity=".$this->entity);
 	}
 
 	public function saveLounge($id, $capacity)
@@ -80,7 +92,7 @@ class ReservasSpaceRepository extends ReservasRepository
 	public function saveRanch($id, $typeId, $number, $includesGrill)
 	{
 		$typeId = (int) $typeId;
-		$result = $this->db->query("SELECT rowid FROM ".$this->db->prefix()."reservas_ranch_type WHERE rowid=".$typeId." AND entity=".$this->entity);
+		$result = $this->db->query("SELECT rowid FROM ".$this->db->prefix()."reservas_ranch_type WHERE rowid=".$typeId." AND active=1 AND entity=".$this->entity);
 		$type = $result ? $this->db->fetch_object($result) : false;
 		if (!$result) return false;
 		if (!$type) return 'invalid_type';
