@@ -1,6 +1,6 @@
 # 🌴 Río Palomo ERP
 
-ERP basado en **Dolibarr** para la gestión de Río Palomo.
+ERP basado en **Dolibarr** para la gestión de Río Palomo CT.
 
 ## 📋 Requisitos
 - 🐳 Docker
